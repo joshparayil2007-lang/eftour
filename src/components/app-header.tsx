@@ -25,6 +25,9 @@ export function AppHeader() {
 
   const getInitials = (name?: string | null) => {
     if (!name) return '';
+    if (name.includes('@')) {
+      return name.charAt(0).toUpperCase();
+    }
     return name.split(' ').map(n => n[0]).join('').toUpperCase();
   }
 
@@ -53,10 +56,10 @@ export function AppHeader() {
           <nav className="hidden md:flex items-center space-x-4">
             {isUserLoading ? null : user ? (
               <>
-                 <span className="text-sm text-muted-foreground">{user.displayName || user.email}</span>
+                 <span className="text-sm text-muted-foreground">{user.displayName}</span>
                  <Avatar className="h-8 w-8">
                     <AvatarImage src={user.photoURL || ''} />
-                    <AvatarFallback>{getInitials(user.displayName)}</AvatarFallback>
+                    <AvatarFallback>{getInitials(user.displayName || user.email)}</AvatarFallback>
                   </Avatar>
                 <Button onClick={handleLogout} variant="ghost" size="sm">
                   <LogOut className="mr-2 h-4 w-4" />

@@ -12,7 +12,7 @@ export default function DashboardPage() {
     <div className="container flex items-center justify-center py-12" style={{ minHeight: 'calc(100vh - 14rem)' }}>
       <div className="text-center">
         <h1 className="text-4xl font-bold font-headline tracking-tight mb-4">
-          Hello, {user?.displayName || user?.email}!
+          {user?.displayName ? `Hello, ${user.displayName}!` : 'Hello!'}
         </h1>
         <p className="text-xl text-muted-foreground mb-8">
           Ready to start a new competition?
