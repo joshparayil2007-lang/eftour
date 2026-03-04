@@ -160,6 +160,10 @@
         "adminUserId": {
           "type": "string",
           "description": "Denormalized ID of the tournament admin for security rules."
+        },
+        "goalsScored": {
+          "type": "number",
+          "description": "Total goals scored by the participant in the tournament."
         }
       },
       "required": [
@@ -196,6 +200,14 @@
         "player2TournamentPlayerId": {
           "type": "string",
           "description": "Reference to the TournamentPlayer representing Player 2 in this match. (Relationship: TournamentPlayer 1:N Match)"
+        },
+        "player1Name": {
+          "type": "string",
+          "description": "Denormalized name of player 1 for display."
+        },
+        "player2Name": {
+          "type": "string",
+          "description": "Denormalized name of player 2 for display."
         },
         "player1Score": {
           "type": "number",
