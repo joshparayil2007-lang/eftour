@@ -3,8 +3,8 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { List, Trophy, Users } from "lucide-react";
 import { useParams } from "next/navigation";
-import { useFirestore, useDoc, useMemoFirebase, useCollection } from "@/firebase";
-import { collection, doc } from "firebase/firestore";
+import { useFirestore, useDoc, useMemoFirebase } from "@/firebase";
+import { doc } from "firebase/firestore";
 import { Skeleton } from "@/components/ui/skeleton";
 
 type Tournament = {
@@ -25,12 +25,6 @@ export default function TournamentOverviewPage() {
   );
   const { data: tournament, isLoading } = useDoc<Tournament>(tournamentRef);
 
-  const playersCollectionRef = useMemoFirebase(
-    () => (tournamentId ? collection(firestore, `tournaments/${tournamentId}/players`) : null),
-    [firestore, tournamentId]
-  );
-  const { data: players } = useCollection(playersCollectionRef);
-
   const infoCards = isLoading || !tournament ? [
     { id: 'status', title: 'Status', icon: <Trophy className="text-primary"/>, value: <Skeleton className="h-8 w-24" /> },
     { id: 'format', title: 'Format', icon: <List className="text-accent"/>, value: <Skeleton className="h-8 w-32" /> },
@@ -38,7 +32,7 @@ export default function TournamentOverviewPage() {
   ] : [
     { id: 'status', title: 'Status', icon: <Trophy className="text-primary"/>, value: tournament.status },
     { id: 'format', title: 'Format', icon: <List className="text-accent"/>, value: tournament.format },
-    { id: 'players', title: 'Players', icon: <Users className="text-blue-400"/>, value: `${players?.length || 0} / ${tournament.maxParticipants}` },
+    { id: 'players', title: 'Players', icon: <Users className="text-blue-400"/>, value: `0 / ${tournament.maxParticipants}` },
   ];
 
   return (
@@ -50,9 +44,9 @@ export default function TournamentOverviewPage() {
       </div>
 
       <Card>
-        <CardHeader><CardTitle className="font-headline">Recent Activity</CardTitle></CardHeader>
+        <CardHeader><CardTitle className="font-headline">Tournament Created</CardTitle></CardHeader>
         <CardContent>
-          <p className="text-muted-foreground">No recent activity to show.</p>
+          <p className="text-muted-foreground">This tournament has been created. Player and match management features have been removed as requested.</p>
         </CardContent>
       </Card>
     </div>

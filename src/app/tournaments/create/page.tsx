@@ -62,7 +62,7 @@ export default function CreateTournamentPage() {
         description: "Your new tournament has been created successfully.",
       });
 
-      router.push(`/tournaments/${newTournamentDoc.id}/players`);
+      router.push(`/tournaments/${newTournamentDoc.id}`);
 
     } catch (error) {
       console.error("Error creating tournament:", error);
