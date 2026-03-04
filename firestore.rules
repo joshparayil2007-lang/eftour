@@ -52,6 +52,10 @@ service cloud.firestore {
     function isOwner(userId) {
       return isSignedIn() && request.auth.uid == userId;
     }
+    
+    function isTournamentAdmin(tournamentId) {
+      return isSignedIn() && request.auth.uid == get(/databases/$(database)/documents/tournaments/$(tournamentId)).data.adminUserId;
+    }
 
     /**
      * Combines an ownership check with a verification that the document already exists.
@@ -137,37 +141,25 @@ service cloud.firestore {
     }
 
     /**
-     * @description Player entries for a specific tournament. Readable by any signed-in user.
-     * Writable only by the tournament administrator.
+     * @description Player entries for a specific tournament. Readable and Writable only by the tournament administrator.
      * @path /tournaments/{tournamentId}/players/{playerId}
-     * @allow (get, list) Any signed-in user can view players registered for a tournament.
-     * @allow (create, update, delete) The tournament administrator modifying a player entry.
-     * @deny (update) A user trying to modify a player in a tournament they don't administer.
-     * @principle Uses denormalized ID (`adminUserId`) for efficient access control.
+     * @allow (read, write) The tournament admin can read and write player entries.
+     * @deny (read, write) Any other user cannot read or write player entries.
+     * @principle Uses a `get()` call to the parent tournament to verify admin status for all operations.
      */
     match /tournaments/{tournamentId}/players/{playerId} {
-      allow read: if isSignedIn();
-      allow create: if isSignedIn() && isCreatingOwn('adminUserId');
-      allow update: if isExistingOwner(resource.data.adminUserId) && isImmutable('adminUserId');
-      allow delete: if isExistingOwner(resource.data.adminUserId);
+      allow read, write: if isTournamentAdmin(tournamentId);
     }
 
     /**
-     * @description Match data for a specific tournament. Readable by any signed-in user.
-     * Writable only by the tournament administrator.
+     * @description Match data for a specific tournament. Readable and Writable only by the tournament administrator.
      * @path /tournaments/{tournamentId}/matches/{matchId}
-     * @allow (get, list) Any signed-in user can view the matches and brackets for a tournament.
-     * @allow (create, update, delete) The tournament administrator (auth.uid matches `tournamentAdminUserId`) can create matches and update scores.
-     * @deny (update) A player attempting to enter their own match results.
-     * @principle Hierarchical control where the parent document's owner has full control over sub-collection documents.
+     * @allow (read, write) The tournament admin can read and write match data.
+     * @deny (read, write) Any other user cannot read or write match data.
+     * @principle Uses a `get()` call to the parent tournament to verify admin status for all operations.
      */
     match /tournaments/{tournamentId}/matches/{matchId} {
-      // NOTE: These rules assume that `tournamentAdminUserId` (from the parent tournament) is
-      // denormalized onto this document for secure and performant write validation.
-      allow read: if isSignedIn();
-      allow create: if isSignedIn() && isCreatingOwn('tournamentAdminUserId');
-      allow update: if isExistingOwner(resource.data.tournamentAdminUserId) && isImmutable('tournamentAdminUserId');
-      allow delete: if isExistingOwner(resource.data.tournamentAdminUserId);
+      allow read, write: if isTournamentAdmin(tournamentId);
     }
   }
 }
