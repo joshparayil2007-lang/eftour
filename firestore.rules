@@ -164,12 +164,10 @@ service cloud.firestore {
     match /tournaments/{tournamentId}/matches/{matchId} {
       // NOTE: These rules assume that `tournamentAdminUserId` (from the parent tournament) is
       // denormalized onto this document for secure and performant write validation.
-      allow get: if isSignedIn();
-      allow list: if isSignedIn();
+      allow read: if isSignedIn();
       allow create: if isSignedIn() && isCreatingOwn('tournamentAdminUserId');
       allow update: if isExistingOwner(resource.data.tournamentAdminUserId) && isImmutable('tournamentAdminUserId');
       allow delete: if isExistingOwner(resource.data.tournamentAdminUserId);
     }
   }
 }
-    
