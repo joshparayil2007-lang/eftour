@@ -15,6 +15,7 @@ export default function LoginPage() {
   const bgImage = PlaceHolderImages.find(p => p.id === 'login-bg');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [isLoggingIn, setIsLoggingIn] = useState(false);
   const auth = useAuth();
   const { toast } = useToast();
   const { userError, isUserLoading } = useUser();
@@ -23,15 +24,30 @@ export default function LoginPage() {
     if(userError) {
       toast({
         variant: "destructive",
-        title: "Login Failed",
-        description: userError.message,
+        title: "Authentication Error",
+        description: "An unexpected error occurred. Please try again later.",
       });
     }
   }, [userError, toast]);
 
-  const handleLogin = (e: React.FormEvent) => {
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    initiateEmailSignIn(auth, email, password);
+    setIsLoggingIn(true);
+    try {
+      await initiateEmailSignIn(auth, email, password);
+    } catch (error: any) {
+      let description = "An unexpected error occurred.";
+      if (error.code === 'auth/invalid-credential') {
+        description = "Invalid email or password. Please try again.";
+      }
+      toast({
+        variant: "destructive",
+        title: "Login Failed",
+        description,
+      });
+    } finally {
+      setIsLoggingIn(false);
+    }
   };
 
   return (
@@ -75,8 +91,8 @@ export default function LoginPage() {
                 onChange={(e) => setPassword(e.target.value)}
               />
             </div>
-            <Button type="submit" className="w-full" disabled={isUserLoading}>
-              {isUserLoading ? 'Logging in...' : 'Login'}
+            <Button type="submit" className="w-full" disabled={isLoggingIn || isUserLoading}>
+              {isLoggingIn || isUserLoading ? 'Logging in...' : 'Login'}
             </Button>
             <Button variant="outline" className="w-full" disabled>
               Login with Google

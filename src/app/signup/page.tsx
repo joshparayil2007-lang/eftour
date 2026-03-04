@@ -16,6 +16,7 @@ export default function SignupPage() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [isSigningUp, setIsSigningUp] = useState(false);
   const auth = useAuth();
   const { toast } = useToast();
   const { userError, isUserLoading } = useUser();
@@ -24,15 +25,32 @@ export default function SignupPage() {
     if(userError) {
       toast({
         variant: "destructive",
-        title: "Sign Up Failed",
-        description: userError.message,
+        title: "Authentication Error",
+        description: "An unexpected error occurred. Please try again later.",
       });
     }
   }, [userError, toast]);
 
-  const handleSignUp = (e: React.FormEvent) => {
+  const handleSignUp = async (e: React.FormEvent) => {
     e.preventDefault();
-    initiateEmailSignUp(auth, email, password, name);
+    setIsSigningUp(true);
+    try {
+      await initiateEmailSignUp(auth, email, password, name);
+    } catch (error: any) {
+      let description = "An unexpected error occurred.";
+      if (error.code === 'auth/email-already-in-use') {
+        description = "This email is already registered.";
+      } else if (error.code === 'auth/weak-password') {
+        description = "Password should be at least 6 characters.";
+      }
+      toast({
+        variant: "destructive",
+        title: "Sign Up Failed",
+        description,
+      });
+    } finally {
+      setIsSigningUp(false);
+    }
   };
 
   return (
@@ -87,8 +105,8 @@ export default function SignupPage() {
                 onChange={(e) => setPassword(e.target.value)}
               />
             </div>
-            <Button type="submit" className="w-full" disabled={isUserLoading}>
-              {isUserLoading ? 'Creating account...' : 'Create an account'}
+            <Button type="submit" className="w-full" disabled={isSigningUp || isUserLoading}>
+              {isSigningUp || isUserLoading ? 'Creating account...' : 'Create an account'}
             </Button>
             <Button variant="outline" className="w-full" disabled>
               Sign up with Google
