@@ -1,11 +1,10 @@
 'use client';
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { List, Trophy, Users, Calendar } from "lucide-react";
+import { List, Trophy, Users } from "lucide-react";
 import { useParams } from "next/navigation";
 import { useFirestore, useDoc, useMemoFirebase, useCollection } from "@/firebase";
-import { collection, doc, Timestamp } from "firebase/firestore";
-import { format } from 'date-fns';
+import { collection, doc } from "firebase/firestore";
 import { Skeleton } from "@/components/ui/skeleton";
 
 type Tournament = {
@@ -13,7 +12,6 @@ type Tournament = {
   status: string;
   format: string;
   maxParticipants: number;
-  startDate: Timestamp;
 };
 
 export default function TournamentOverviewPage() {
@@ -37,17 +35,15 @@ export default function TournamentOverviewPage() {
     { id: 'status', title: 'Status', icon: <Trophy className="text-primary"/>, value: <Skeleton className="h-8 w-24" /> },
     { id: 'format', title: 'Format', icon: <List className="text-accent"/>, value: <Skeleton className="h-8 w-32" /> },
     { id: 'players', title: 'Players', icon: <Users className="text-blue-400"/>, value: <Skeleton className="h-8 w-20" /> },
-    { id: 'date', title: 'Start Date', icon: <Calendar className="text-orange-400"/>, value: <Skeleton className="h-8 w-36" /> },
   ] : [
     { id: 'status', title: 'Status', icon: <Trophy className="text-primary"/>, value: tournament.status },
     { id: 'format', title: 'Format', icon: <List className="text-accent"/>, value: tournament.format },
     { id: 'players', title: 'Players', icon: <Users className="text-blue-400"/>, value: `${players?.length || 0} / ${tournament.maxParticipants}` },
-    { id: 'date', title: 'Start Date', icon: <Calendar className="text-orange-400"/>, value: tournament.startDate ? format(tournament.startDate.toDate(), 'PPP') : 'Not set'},
   ];
 
   return (
     <div>
-      <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+      <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
         {infoCards.map(card => (
           <InfoCard key={card.id} icon={card.icon} title={card.title} value={card.value} />
         ))}

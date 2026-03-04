@@ -7,15 +7,11 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Calendar as CalendarIcon, ArrowLeft } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { useFirestore, useUser } from "@/firebase";
 import { addDoc, collection, serverTimestamp } from "firebase/firestore";
 import { useToast } from "@/hooks/use-toast";
-import { cn } from "@/lib/utils";
-import { format } from "date-fns";
-import { Calendar } from "@/components/ui/calendar";
 
 export default function CreateTournamentPage() {
   const router = useRouter();
@@ -26,7 +22,6 @@ export default function CreateTournamentPage() {
   const [name, setName] = useState('');
   const [formatValue, setFormatValue] = useState('');
   const [maxParticipants, setMaxParticipants] = useState('');
-  const [startDate, setStartDate] = useState<Date>();
   const [isCreating, setIsCreating] = useState(false);
 
   const handleCreateTournament = async (e: React.FormEvent) => {
@@ -40,7 +35,7 @@ export default function CreateTournamentPage() {
       return;
     }
 
-    if (!name || !formatValue || !maxParticipants || !startDate) {
+    if (!name || !formatValue || !maxParticipants) {
       toast({
         variant: "destructive",
         title: "Missing Fields",
@@ -56,7 +51,6 @@ export default function CreateTournamentPage() {
         name,
         format: formatValue,
         maxParticipants: parseInt(maxParticipants, 10),
-        startDate,
         status: "Registration Open",
         adminUserId: user.uid,
         createdAt: serverTimestamp(),
@@ -121,31 +115,6 @@ export default function CreateTournamentPage() {
                   <Label htmlFor="participants">Max Participants</Label>
                   <Input id="participants" type="number" placeholder="e.g., 16" value={maxParticipants} onChange={e => setMaxParticipants(e.target.value)} required min="2" />
                 </div>
-              </div>
-               <div className="grid gap-2">
-                <Label htmlFor="start-date">Start Date</Label>
-                <Popover>
-                  <PopoverTrigger asChild>
-                    <Button
-                      variant={"outline"}
-                      className={cn(
-                        "w-full justify-start text-left font-normal",
-                        !startDate && "text-muted-foreground"
-                      )}
-                    >
-                      <CalendarIcon className="mr-2 h-4 w-4" />
-                      {startDate ? format(startDate, "PPP") : <span>Pick a date</span>}
-                    </Button>
-                  </PopoverTrigger>
-                  <PopoverContent className="w-auto p-0">
-                    <Calendar
-                      mode="single"
-                      selected={startDate}
-                      onSelect={setStartDate}
-                      initialFocus
-                    />
-                  </PopoverContent>
-                </Popover>
               </div>
               <Button type="submit" className="w-full" disabled={isCreating}>
                 {isCreating ? "Creating..." : "Create Tournament"}

@@ -43,7 +43,7 @@ export default function PlayersPage() {
     () => (tournamentId ? doc(firestore, "tournaments", tournamentId) : null),
     [firestore, tournamentId]
   );
-  const { data: tournament } = useDoc<{ adminUserId: string, format: string }>(tournamentRef);
+  const { data: tournament } = useDoc<{ adminUserId: string, format: string, maxParticipants: number }>(tournamentRef);
 
   const [newPlayerName, setNewPlayerName] = useState('');
   const [newPlayerElo, setNewPlayerElo] = useState('');
@@ -53,6 +53,8 @@ export default function PlayersPage() {
   const [isLoadingAdvice, setIsLoadingAdvice] = useState(false);
   const [isSavingBracket, setIsSavingBracket] = useState(false);
   const { toast } = useToast();
+
+  const isFull = tournament && players && players.length >= tournament.maxParticipants;
 
   const handleAddPlayer = async () => {
     if (newPlayerName.trim() === '' || !playersCollectionRef || !user) return;
@@ -241,11 +243,15 @@ export default function PlayersPage() {
           <CardHeader className="flex flex-row items-center justify-between">
             <div>
               <CardTitle className="font-headline">Registered Players</CardTitle>
-              <CardDescription>Manage the list of players for this tournament.</CardDescription>
+              <CardDescription>
+                 {tournament && players
+                  ? `${players.length} of ${tournament.maxParticipants} players added.`
+                  : 'Manage the list of players for this tournament.'}
+              </CardDescription>
             </div>
             <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
               <DialogTrigger asChild>
-                <Button>
+                <Button disabled={!!isFull}>
                   <UserPlus className="mr-2 h-4 w-4" /> Add Player
                 </Button>
               </DialogTrigger>
@@ -311,77 +317,84 @@ export default function PlayersPage() {
                 )}
               </TableBody>
             </Table>
+             {isFull && (
+              <div className="text-center text-muted-foreground pt-4 text-sm">
+                  All player slots are filled. You can now generate the fixtures.
+              </div>
+            )}
           </CardContent>
         </Card>
       </div>
 
-      <div>
-        <Card className="sticky top-24">
-          <CardHeader>
-            <CardTitle className="font-headline">AI Matchup Advisor</CardTitle>
-            <CardDescription>Get AI suggestions for fair seeding and initial matchups.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Button onClick={handleGetAdvice} disabled={isLoadingAdvice || !players || players.length < 2 || isSavingBracket} className="w-full">
-              <Wand2 className="mr-2 h-4 w-4" /> {isLoadingAdvice ? 'Generating...' : 'Get Advice'}
-            </Button>
-            
-            <div className='mt-6 space-y-6'>
-              {isLoadingAdvice && (
-                <>
-                  <div>
-                    <h4 className="font-semibold mb-2">Suggested Seeding</h4>
-                    <div className="space-y-2">
-                      {[...Array(4)].map((_, i) => <Skeleton key={i} className="h-9 w-full" />)}
+      {isFull && (
+        <div>
+          <Card className="sticky top-24">
+            <CardHeader>
+              <CardTitle className="font-headline">Generate Fixtures</CardTitle>
+              <CardDescription>Use AI to suggest fair seeding and initial matchups, then generate the bracket.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Button onClick={handleGetAdvice} disabled={isLoadingAdvice || isSavingBracket} className="w-full">
+                <Wand2 className="mr-2 h-4 w-4" /> {isLoadingAdvice ? 'Generating...' : 'Generate Fixtures with AI'}
+              </Button>
+              
+              <div className='mt-6 space-y-6'>
+                {isLoadingAdvice && (
+                  <>
+                    <div>
+                      <h4 className="font-semibold mb-2">Suggested Seeding</h4>
+                      <div className="space-y-2">
+                        {[...Array(4)].map((_, i) => <Skeleton key={i} className="h-9 w-full" />)}
+                      </div>
                     </div>
-                  </div>
-                  <div>
-                    <h4 className="font-semibold mb-2">Initial Matchups</h4>
-                    <div className="space-y-2">
-                       {[...Array(2)].map((_, i) => <Skeleton key={i} className="h-9 w-full" />)}
+                    <div>
+                      <h4 className="font-semibold mb-2">Initial Matchups</h4>
+                      <div className="space-y-2">
+                        {[...Array(2)].map((_, i) => <Skeleton key={i} className="h-9 w-full" />)}
+                      </div>
                     </div>
-                  </div>
-                </>
-              )}
+                  </>
+                )}
 
-              {advice && (
-                <>
-                  <div>
-                    <h4 className="font-semibold mb-2">Suggested Seeding</h4>
-                    <div className="space-y-2">
-                      {advice.seededPlayers.map(p => (
-                        <div key={p.id} className="text-sm p-2 bg-muted/50 rounded-md flex items-center">
-                          <span className="font-bold text-primary mr-2 w-6 text-center">{p.seed}.</span>{p.name}
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                  <div>
-                    <h4 className="font-semibold mb-2">Initial Matchups</h4>
-                    <div className="space-y-2">
-                      {advice.initialMatchups.map((m, i) => {
-                        const player1 = players?.find(p => p.id === m.player1Id);
-                        const player2 = players?.find(p => p.id === m.player2Id);
-                        return (
-                          <div key={i} className="text-sm p-2 bg-muted/50 rounded-md flex justify-between items-center">
-                            <span>{player1?.name}</span>
-                            <span className="text-muted-foreground text-xs">vs</span>
-                            <span>{player2 ? player2.name : <span className="font-bold text-accent">BYE</span>}</span>
+                {advice && (
+                  <>
+                    <div>
+                      <h4 className="font-semibold mb-2">Suggested Seeding</h4>
+                      <div className="space-y-2">
+                        {advice.seededPlayers.map(p => (
+                          <div key={p.id} className="text-sm p-2 bg-muted/50 rounded-md flex items-center">
+                            <span className="font-bold text-primary mr-2 w-6 text-center">{p.seed}.</span>{p.name}
                           </div>
-                        )
-                      })}
+                        ))}
+                      </div>
                     </div>
-                  </div>
-                  <Button onClick={handleConfirmBracket} disabled={isSavingBracket} className="w-full mt-4">
-                    <CheckCircle className="mr-2 h-4 w-4" />
-                    {isSavingBracket ? 'Saving...' : 'Confirm and Generate Bracket'}
-                  </Button>
-                </>
-              )}
-            </div>
-          </CardContent>
-        </Card>
-      </div>
+                    <div>
+                      <h4 className="font-semibold mb-2">Initial Matchups</h4>
+                      <div className="space-y-2">
+                        {advice.initialMatchups.map((m, i) => {
+                          const player1 = players?.find(p => p.id === m.player1Id);
+                          const player2 = players?.find(p => p.id === m.player2Id);
+                          return (
+                            <div key={i} className="text-sm p-2 bg-muted/50 rounded-md flex justify-between items-center">
+                              <span>{player1?.name}</span>
+                              <span className="text-muted-foreground text-xs">vs</span>
+                              <span>{player2 ? player2.name : <span className="font-bold text-accent">BYE</span>}</span>
+                            </div>
+                          )
+                        })}
+                      </div>
+                    </div>
+                    <Button onClick={handleConfirmBracket} disabled={isSavingBracket} className="w-full mt-4">
+                      <CheckCircle className="mr-2 h-4 w-4" />
+                      {isSavingBracket ? 'Saving...' : 'Confirm and Create Bracket'}
+                    </Button>
+                  </>
+                )}
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      )}
     </div>
   );
 }
