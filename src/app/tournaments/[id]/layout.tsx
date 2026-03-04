@@ -5,13 +5,21 @@ import { ArrowLeft, Users, Trophy, GitMerge } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
-
-const tournament = { id: "1", name: "Summer Kickoff 2024" }; // Mock data
+import { useDoc, useFirestore, useMemoFirebase } from "@/firebase";
+import { doc } from "firebase/firestore";
+import { Skeleton } from "@/components/ui/skeleton";
 
 export default function TournamentLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const params = useParams();
-  const tournamentId = params.id;
+  const tournamentId = params.id as string;
+  const firestore = useFirestore();
+
+  const tournamentRef = useMemoFirebase(
+    () => (tournamentId ? doc(firestore, "tournaments", tournamentId) : null),
+    [firestore, tournamentId]
+  );
+  const { data: tournament, isLoading } = useDoc<{ name: string }>(tournamentRef);
 
   const getActiveTab = () => {
     if (pathname.endsWith("/players")) return "players";
@@ -24,12 +32,16 @@ export default function TournamentLayout({ children }: { children: React.ReactNo
       <div className="mb-6">
         <Button asChild variant="ghost" className="-ml-4">
           <Link href="/dashboard">
-            <ArrowLeft className="mr-2 h-4 w-4" /> Back to Tournaments
+            <ArrowLeft className="mr-2 h-4 w-4" /> Back to Dashboard
           </Link>
         </Button>
       </div>
 
-      <h1 className="text-3xl font-bold font-headline mb-2">{tournament.name}</h1>
+      {isLoading ? (
+         <Skeleton className="h-9 w-1/2 mb-2" />
+      ) : (
+         <h1 className="text-3xl font-bold font-headline mb-2">{tournament?.name || "Tournament"}</h1>
+      )}
       
       <Tabs value={getActiveTab()} className="w-full">
         <TabsList className="grid w-full grid-cols-3 md:w-[400px] mb-6">

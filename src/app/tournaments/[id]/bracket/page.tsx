@@ -3,33 +3,93 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { useCollection, useFirestore, useMemoFirebase } from "@/firebase";
+import { collection, doc, query, where, orderBy } from "firebase/firestore";
+import { useParams } from "next/navigation";
+import { useMemo } from "react";
+import { Skeleton } from "@/components/ui/skeleton";
 
-const initialRounds = [
-  {
-    name: 'Quarter-Finals',
-    matches: [
-      { id: 1, player1: { name: 'Alice', seed: 1}, player2: { name: 'Heidi', seed: 8}, score1: 2, score2: 1, winner: 'Alice' },
-      { id: 2, player1: { name: 'David', seed: 4}, player2: { name: 'Eve', seed: 5}, score1: 0, score2: 3, winner: 'Eve' },
-      { id: 3, player1: { name: 'Charlie', seed: 3}, player2: { name: 'Frank', seed: 6}, score1: null, score2: null, winner: null },
-      { id: 4, player1: { name: 'Bob', seed: 2}, player2: { name: 'Grace', seed: 7}, score1: null, score2: null, winner: null },
-    ]
-  },
-  {
-    name: 'Semi-Finals',
-    matches: [
-      { id: 5, player1: { name: 'Alice', seed: 1}, player2: { name: 'Eve', seed: 5}, score1: 1, score2: 2, winner: 'Eve' },
-      { id: 6, player1: null, player2: null, score1: null, score2: null, winner: null },
-    ]
-  },
-  {
-    name: 'Final',
-    matches: [
-      { id: 7, player1: { name: 'Eve', seed: 5}, player2: null, score1: null, score2: null, winner: null },
-    ]
-  }
-];
+type PlayerInfo = {
+  id: string;
+  name: string;
+  seed: number;
+} | null;
+
+type Match = {
+  id: string;
+  roundNumber: number;
+  matchNumberInRound: number;
+  player1: PlayerInfo;
+  player2: PlayerInfo;
+  player1Score?: number;
+  player2Score?: number;
+  status: 'scheduled' | 'in-progress' | 'completed';
+  winner?: string | null;
+}
 
 export default function BracketPage() {
+  const params = useParams();
+  const tournamentId = params.id as string;
+  const firestore = useFirestore();
+
+  const matchesCollectionRef = useMemoFirebase(
+    () => (tournamentId ? collection(firestore, `tournaments/${tournamentId}/matches`) : null),
+    [firestore, tournamentId]
+  );
+  const { data: matches, isLoading } = useCollection<Omit<Match, 'id'>>(
+    useMemoFirebase(() => (matchesCollectionRef ? query(matchesCollectionRef, orderBy('roundNumber'), orderBy('matchNumberInRound')) : null), [matchesCollectionRef])
+  );
+
+  const rounds = useMemo(() => {
+    if (!matches) return [];
+    const groupedByRound: { [key: number]: Match[] } = {};
+    matches.forEach(match => {
+      if (!groupedByRound[match.roundNumber]) {
+        groupedByRound[match.roundNumber] = [];
+      }
+      groupedByRound[match.roundNumber].push(match);
+    });
+    return Object.entries(groupedByRound).map(([roundNumber, matches]) => ({
+      name: `Round ${roundNumber}`,
+      matches,
+    }));
+  }, [matches]);
+
+  if (isLoading) {
+    return (
+       <Card>
+        <CardHeader>
+          <CardTitle className="font-headline">Tournament Bracket</CardTitle>
+        </CardHeader>
+        <CardContent className="flex gap-8 overflow-x-auto pb-4">
+          {[1,2,3].map(i => (
+            <div key={i} className="flex flex-col gap-6 min-w-[280px]">
+              <Skeleton className="h-7 w-24 mx-auto" />
+              <div className="space-y-4">
+                <Skeleton className="h-28 w-full" />
+                <Skeleton className="h-28 w-full" />
+              </div>
+            </div>
+          ))}
+        </CardContent>
+       </Card>
+    )
+  }
+
+  if (!matches || matches.length === 0) {
+     return (
+       <Card>
+        <CardHeader>
+          <CardTitle className="font-headline">Tournament Bracket</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <p className="text-muted-foreground h-48 flex items-center justify-center">No bracket has been generated yet. Go to the Players tab to add players and generate matchups.</p>
+        </CardContent>
+       </Card>
+    )
+  }
+
+
   return (
     <Card>
       <CardHeader>
@@ -37,7 +97,7 @@ export default function BracketPage() {
       </CardHeader>
       <CardContent>
         <div className="flex gap-8 overflow-x-auto pb-4">
-          {initialRounds.map((round, roundIndex) => (
+          {rounds.map((round, roundIndex) => (
             <div key={roundIndex} className="flex flex-col gap-6 min-w-[280px]">
               <h3 className="text-lg font-semibold text-center text-muted-foreground">{round.name}</h3>
               <div className="space-y-4">
@@ -46,17 +106,17 @@ export default function BracketPage() {
                     <div className="space-y-2">
                        <MatchPlayer
                         player={match.player1}
-                        score={match.score1}
-                        isWinner={match.winner === match.player1?.name}
+                        score={match.player1Score}
+                        isWinner={match.winner === match.player1?.id}
                        />
                        <MatchPlayer
                         player={match.player2}
-                        score={match.score2}
-                        isWinner={match.winner === match.player2?.name}
+                        score={match.player2Score}
+                        isWinner={match.winner === match.player2?.id}
                        />
                     </div>
-                    {match.player1 && match.player2 && !match.winner && (
-                      <Button size="sm" variant="secondary" className="w-full mt-3">Save Score</Button>
+                    {match.player1 && match.player2 && match.status !== 'completed' && (
+                      <Button size="sm" variant="secondary" className="w-full mt-3" disabled>Save Score (TBD)</Button>
                     )}
                   </div>
                 ))}
@@ -69,22 +129,38 @@ export default function BracketPage() {
   );
 }
 
-function MatchPlayer({ player, score, isWinner }: { player: { name: string, seed: number } | null, score: number | null, isWinner: boolean}) {
+function MatchPlayer({ player, score, isWinner }: { player: PlayerInfo, score: number | null | undefined, isWinner: boolean}) {
+  const isBye = !player;
+  const isTBD = !isBye && !player.name;
+
+  let content;
+  if (isBye) {
+    content = <span className="font-medium text-muted-foreground">BYE</span>;
+  } else if (isTBD) {
+     content = <span className="font-medium text-muted-foreground">TBD</span>;
+  } else {
+     content = (
+      <>
+        <span className="text-xs text-muted-foreground w-4">{player?.seed}</span>
+        <span className={`font-medium ${isWinner ? 'text-primary' : ''}`}>
+          {player?.name}
+        </span>
+      </>
+    );
+  }
+
   return (
     <div className="flex justify-between items-center">
       <div className="flex items-center gap-2">
-         <span className="text-xs text-muted-foreground w-4">{player?.seed}</span>
-         <span className={`font-medium ${isWinner ? 'text-primary' : ''}`}>
-            {player?.name || 'TBD'}
-          </span>
+         {content}
       </div>
-      <Input
+       <Input
         type="number"
         className="w-14 h-8 text-center bg-background"
         defaultValue={score ?? ''}
         placeholder="-"
-        disabled={!player}
-        readOnly={isWinner || score !== null}
+        disabled={!!isWinner || isBye}
+        readOnly // Temporarily disabled
       />
     </div>
   )
