@@ -146,7 +146,7 @@ service cloud.firestore {
      * @principle Uses denormalized ID (`adminUserId`) for efficient access control.
      */
     match /tournaments/{tournamentId}/players/{playerId} {
-      allow get, list: if isSignedIn();
+      allow read: if isSignedIn();
       allow create: if isSignedIn() && isCreatingOwn('adminUserId');
       allow update: if isExistingOwner(resource.data.adminUserId) && isImmutable('adminUserId');
       allow delete: if isExistingOwner(resource.data.adminUserId);
@@ -164,7 +164,7 @@ service cloud.firestore {
     match /tournaments/{tournamentId}/matches/{matchId} {
       // NOTE: These rules assume that `tournamentAdminUserId` (from the parent tournament) is
       // denormalized onto this document for secure and performant write validation.
-      allow get, list: if isSignedIn();
+      allow read: if isSignedIn();
       allow create: if isSignedIn() && isCreatingOwn('tournamentAdminUserId');
       allow update: if isExistingOwner(resource.data.tournamentAdminUserId) && isImmutable('tournamentAdminUserId');
       allow delete: if isExistingOwner(resource.data.tournamentAdminUserId);
