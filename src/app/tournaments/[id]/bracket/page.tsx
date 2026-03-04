@@ -3,11 +3,12 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { useCollection, useFirestore, useMemoFirebase } from "@/firebase";
-import { collection, doc, query, where, orderBy } from "firebase/firestore";
+import { useCollection, useDoc, useFirestore, useMemoFirebase, useUser } from "@/firebase";
+import { collection, doc, query, where, orderBy, updateDoc, getDocs } from "firebase/firestore";
 import { useParams } from "next/navigation";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useToast } from "@/hooks/use-toast";
 
 type PlayerInfo = {
   id: string;
@@ -25,6 +26,7 @@ type Match = {
   player2Score?: number;
   status: 'scheduled' | 'in-progress' | 'completed';
   winner?: string | null;
+  tournamentAdminUserId: string;
 }
 
 export default function BracketPage() {
@@ -40,6 +42,18 @@ export default function BracketPage() {
     useMemoFirebase(() => (matchesCollectionRef ? query(matchesCollectionRef, orderBy('roundNumber'), orderBy('matchNumberInRound')) : null), [matchesCollectionRef])
   );
 
+  const playersCollectionRef = useMemoFirebase(
+    () => (tournamentId ? collection(firestore, `tournaments/${tournamentId}/players`) : null),
+    [firestore, tournamentId]
+  );
+  const { data: players } = useCollection(playersCollectionRef);
+  
+  const numRounds = useMemo(() => {
+    if (!players || players.length === 0) return 0;
+    const bracketSize = Math.pow(2, Math.ceil(Math.log2(players.length)));
+    return Math.log2(bracketSize);
+  }, [players]);
+
   const rounds = useMemo(() => {
     if (!matches) return [];
     const groupedByRound: { [key: number]: Match[] } = {};
@@ -50,10 +64,10 @@ export default function BracketPage() {
       groupedByRound[match.roundNumber].push(match);
     });
     return Object.entries(groupedByRound).map(([roundNumber, matches]) => ({
-      name: `Round ${roundNumber}`,
+      name: parseInt(roundNumber) === numRounds ? 'Final' : `Round ${roundNumber}`,
       matches,
     }));
-  }, [matches]);
+  }, [matches, numRounds]);
 
   if (isLoading) {
     return (
@@ -63,11 +77,11 @@ export default function BracketPage() {
         </CardHeader>
         <CardContent className="flex gap-8 overflow-x-auto pb-4">
           {[1,2,3].map(i => (
-            <div key={i} className="flex flex-col gap-6 min-w-[280px]">
+            <div key={i} className="flex flex-col gap-6 min-w-[300px]">
               <Skeleton className="h-7 w-24 mx-auto" />
               <div className="space-y-4">
-                <Skeleton className="h-28 w-full" />
-                <Skeleton className="h-28 w-full" />
+                <Skeleton className="h-32 w-full" />
+                <Skeleton className="h-32 w-full" />
               </div>
             </div>
           ))}
@@ -89,7 +103,6 @@ export default function BracketPage() {
     )
   }
 
-
   return (
     <Card>
       <CardHeader>
@@ -98,27 +111,11 @@ export default function BracketPage() {
       <CardContent>
         <div className="flex gap-8 overflow-x-auto pb-4">
           {rounds.map((round, roundIndex) => (
-            <div key={roundIndex} className="flex flex-col gap-6 min-w-[280px]">
+            <div key={roundIndex} className="flex flex-col gap-6 min-w-[300px]">
               <h3 className="text-lg font-semibold text-center text-muted-foreground">{round.name}</h3>
               <div className="space-y-4">
                 {round.matches.map((match) => (
-                  <div key={match.id} className="bg-card border rounded-lg p-3 shadow-sm">
-                    <div className="space-y-2">
-                       <MatchPlayer
-                        player={match.player1}
-                        score={match.player1Score}
-                        isWinner={match.winner === match.player1?.id}
-                       />
-                       <MatchPlayer
-                        player={match.player2}
-                        score={match.player2Score}
-                        isWinner={match.winner === match.player2?.id}
-                       />
-                    </div>
-                    {match.player1 && match.player2 && match.status !== 'completed' && (
-                      <Button size="sm" variant="secondary" className="w-full mt-3" disabled>Save Score (TBD)</Button>
-                    )}
-                  </div>
+                  <MatchCard key={match.id} match={match} tournamentId={tournamentId} numRounds={numRounds} />
                 ))}
               </div>
             </div>
@@ -129,21 +126,128 @@ export default function BracketPage() {
   );
 }
 
-function MatchPlayer({ player, score, isWinner }: { player: PlayerInfo, score: number | null | undefined, isWinner: boolean}) {
-  const isBye = !player;
-  const isTBD = !isBye && !player.name;
+function MatchCard({ match, tournamentId, numRounds }: { match: Match; tournamentId: string; numRounds: number; }) {
+  const firestore = useFirestore();
+  const { toast } = useToast();
+  const { user } = useUser();
 
+  const [p1Score, setP1Score] = useState(match.player1Score?.toString() ?? '');
+  const [p2Score, setP2Score] = useState(match.player2Score?.toString() ?? '');
+  const [isSaving, setIsSaving] = useState(false);
+
+  const isAdmin = user?.uid === match.tournamentAdminUserId;
+  const isCompleted = match.status === 'completed';
+  const isReady = !!match.player1 && !!match.player2;
+
+  const handleSaveScore = async () => {
+    if (!isReady) {
+      toast({ variant: 'destructive', title: 'Cannot save score', description: 'Both players must be decided.' });
+      return;
+    }
+    
+    const score1 = parseInt(p1Score, 10);
+    const score2 = parseInt(p2Score, 10);
+
+    if (isNaN(score1) || isNaN(score2)) {
+      toast({ variant: 'destructive', title: 'Invalid Score', description: 'Scores must be valid numbers.' });
+      return;
+    }
+    
+    if (score1 === score2) {
+      toast({ variant: 'destructive', title: 'No Draws Allowed', description: 'One player must have a higher score.' });
+      return;
+    }
+
+    setIsSaving(true);
+    
+    try {
+      const winner = score1 > score2 ? match.player1 : match.player2;
+      
+      // 1. Update current match
+      const matchRef = doc(firestore, `tournaments/${tournamentId}/matches`, match.id);
+      await updateDoc(matchRef, {
+        player1Score: score1,
+        player2Score: score2,
+        status: 'completed',
+        winner: winner?.id,
+      });
+
+      // 2. Advance winner to next round, if it's not the final
+      if (match.roundNumber < numRounds) {
+        const nextRoundNumber = match.roundNumber + 1;
+        const nextMatchNumberInRound = Math.ceil(match.matchNumberInRound / 2);
+
+        const matchesCollectionRef = collection(firestore, `tournaments/${tournamentId}/matches`);
+        const q = query(matchesCollectionRef, 
+          where('roundNumber', '==', nextRoundNumber), 
+          where('matchNumberInRound', '==', nextMatchNumberInRound)
+        );
+
+        const querySnapshot = await getDocs(q);
+
+        if (!querySnapshot.empty) {
+          const nextMatchDoc = querySnapshot.docs[0];
+          const nextMatchRef = nextMatchDoc.ref;
+          
+          const updateField = match.matchNumberInRound % 2 !== 0 ? 'player1' : 'player2';
+          await updateDoc(nextMatchRef, { [updateField]: winner });
+        }
+      }
+
+      toast({ title: 'Score Saved', description: `${winner?.name} advances to the next round.` });
+
+    } catch (error) {
+      console.error("Error saving score:", error);
+      toast({ variant: 'destructive', title: 'Error', description: 'Could not save the score.' });
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  return (
+    <div className="bg-card border rounded-lg p-3 shadow-sm">
+      <div className="space-y-2">
+         <MatchPlayerLineup
+          player={match.player1}
+          score={p1Score}
+          onScoreChange={setP1Score}
+          isWinner={match.winner === match.player1?.id}
+          isCompleted={isCompleted}
+          isAdmin={isAdmin}
+         />
+         <MatchPlayerLineup
+          player={match.player2}
+          score={p2Score}
+          onScoreChange={setP2Score}
+          isWinner={match.winner === match.player2?.id}
+          isCompleted={isCompleted}
+          isAdmin={isAdmin}
+         />
+      </div>
+      {isAdmin && isReady && !isCompleted && (
+        <Button size="sm" variant="secondary" className="w-full mt-3" disabled={isSaving} onClick={handleSaveScore}>
+          {isSaving ? 'Saving...' : 'Save Score'}
+        </Button>
+      )}
+    </div>
+  );
+}
+
+function MatchPlayerLineup({ player, score, onScoreChange, isWinner, isCompleted, isAdmin }: { player: PlayerInfo, score: string, onScoreChange: (val: string) => void, isWinner: boolean, isCompleted: boolean, isAdmin: boolean }) {
+  const isBye = !player && isCompleted;
+  const isTBD = !player && !isCompleted;
   let content;
+
   if (isBye) {
     content = <span className="font-medium text-muted-foreground">BYE</span>;
   } else if (isTBD) {
      content = <span className="font-medium text-muted-foreground">TBD</span>;
-  } else {
+  } else if (player) {
      content = (
       <>
-        <span className="text-xs text-muted-foreground w-4">{player?.seed}</span>
+        <span className="text-xs text-muted-foreground w-4">{player.seed}</span>
         <span className={`font-medium ${isWinner ? 'text-primary' : ''}`}>
-          {player?.name}
+          {player.name}
         </span>
       </>
     );
@@ -157,10 +261,10 @@ function MatchPlayer({ player, score, isWinner }: { player: PlayerInfo, score: n
        <Input
         type="number"
         className="w-14 h-8 text-center bg-background"
-        defaultValue={score ?? ''}
+        value={score}
+        onChange={(e) => onScoreChange(e.target.value)}
         placeholder="-"
-        disabled={!!isWinner || isBye}
-        readOnly // Temporarily disabled
+        disabled={!isAdmin || isCompleted || isTBD || isBye}
       />
     </div>
   )

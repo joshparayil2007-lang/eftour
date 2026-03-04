@@ -21,8 +21,8 @@ import {
 } from "@/components/ui/dialog"
 import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
-import { useCollection, useDoc, useFirestore, useMemoFirebase } from '@/firebase';
-import { collection, addDoc, doc, deleteDoc, writeBatch } from 'firebase/firestore';
+import { useCollection, useDoc, useFirestore, useMemoFirebase, useUser } from '@/firebase';
+import { collection, addDoc, doc, deleteDoc, writeBatch, DocumentReference } from 'firebase/firestore';
 
 type Player = { id: string; name: string; eloRating?: number; seed?: number; };
 
@@ -31,6 +31,7 @@ export default function PlayersPage() {
   const router = useRouter();
   const tournamentId = params.id as string;
   const firestore = useFirestore();
+  const { user } = useUser();
   
   const playersCollectionRef = useMemoFirebase(
     () => (tournamentId ? collection(firestore, `tournaments/${tournamentId}/players`) : null),
@@ -42,7 +43,7 @@ export default function PlayersPage() {
     () => (tournamentId ? doc(firestore, "tournaments", tournamentId) : null),
     [firestore, tournamentId]
   );
-  const { data: tournament } = useDoc<{ adminUserId: string }>(tournamentRef);
+  const { data: tournament } = useDoc<{ adminUserId: string, format: string }>(tournamentRef);
 
   const [newPlayerName, setNewPlayerName] = useState('');
   const [newPlayerElo, setNewPlayerElo] = useState('');
@@ -54,11 +55,11 @@ export default function PlayersPage() {
   const { toast } = useToast();
 
   const handleAddPlayer = async () => {
-    if (newPlayerName.trim() === '' || !playersCollectionRef || !tournament) return;
+    if (newPlayerName.trim() === '' || !playersCollectionRef || !user) return;
     
     const newPlayer: Omit<Player, 'id' | 'seed'> & { adminUserId: string } = {
       name: newPlayerName.trim(),
-      adminUserId: tournament.adminUserId,
+      adminUserId: user.uid,
     };
     if (newPlayerElo) {
       const elo = parseInt(newPlayerElo, 10);
@@ -121,7 +122,7 @@ export default function PlayersPage() {
           name: p.name,
           ...(p.eloRating && { eloRating: p.eloRating }),
         })),
-        tournamentType: "single-elimination",
+        tournamentType: tournament?.format === 'league' ? 'league' : 'single-elimination',
       };
       const result = await aiMatchupAdvisor(input);
       setAdvice(result);
@@ -142,7 +143,11 @@ export default function PlayersPage() {
   };
 
   const handleConfirmBracket = async () => {
-    if (!advice || !players || !tournamentId || !tournament) return;
+    if (!advice || !players || !tournamentId || !user) return;
+    if (tournament?.format !== 'single-elimination') {
+      toast({ variant: "destructive", title: "Not Supported", description: "Automated bracket generation is only for single elimination tournaments for now." });
+      return;
+    }
 
     setIsSavingBracket(true);
     try {
@@ -150,30 +155,62 @@ export default function PlayersPage() {
       const playersCollection = collection(firestore, `tournaments/${tournamentId}/players`);
       const matchesCollection = collection(firestore, `tournaments/${tournamentId}/matches`);
 
-      // 1. Update players with seed
       advice.seededPlayers.forEach(seededPlayer => {
         const playerDocRef = doc(playersCollection, seededPlayer.id);
         batch.update(playerDocRef, { seed: seededPlayer.seed });
       });
 
-      // 2. Create match documents
+      const numPlayers = advice.seededPlayers.length;
+      const bracketSize = Math.pow(2, Math.ceil(Math.log2(numPlayers)));
+      const numRounds = Math.log2(bracketSize);
+
+      const allMatchRefs: { [round: number]: { [matchNum: number]: DocumentReference } } = {};
+
+      for (let round = 1; round <= numRounds; round++) {
+        allMatchRefs[round] = {};
+        const matchesInRound = bracketSize / Math.pow(2, round);
+        for (let matchNum = 1; matchNum <= matchesInRound; matchNum++) {
+          const matchDocRef = doc(matchesCollection);
+          allMatchRefs[round][matchNum] = matchDocRef;
+          
+          batch.set(matchDocRef, {
+            roundNumber: round,
+            matchNumberInRound: matchNum,
+            player1: null,
+            player2: null,
+            status: 'scheduled',
+            winner: null,
+            tournamentAdminUserId: user.uid,
+          });
+        }
+      }
+
       advice.initialMatchups.forEach((matchup, index) => {
+        const matchNumber = index + 1;
+        const round1MatchRef = allMatchRefs[1][matchNumber];
+
         const player1 = players.find(p => p.id === matchup.player1Id);
         const player1Seed = advice.seededPlayers.find(p => p.id === matchup.player1Id)?.seed;
 
         const player2 = matchup.player2Id ? players.find(p => p.id === matchup.player2Id) : null;
         const player2Seed = matchup.player2Id ? advice.seededPlayers.find(p => p.id === matchup.player2Id)?.seed : undefined;
         
-        const matchDocRef = doc(matchesCollection);
-        batch.set(matchDocRef, {
-          roundNumber: 1,
-          matchNumberInRound: index + 1,
+        const isBye = !player2;
+
+        batch.update(round1MatchRef, {
           player1: player1 ? { id: player1.id, name: player1.name, seed: player1Seed } : null,
           player2: player2 ? { id: player2.id, name: player2.name, seed: player2Seed } : null,
-          status: 'scheduled',
-          winner: matchup.player2Id === null ? player1?.id : null, // Auto-win for bye
-          tournamentAdminUserId: tournament.adminUserId,
+          status: isBye ? 'completed' : 'scheduled',
+          winner: isBye ? player1?.id : null,
         });
+
+        if (isBye && player1 && numRounds > 1) {
+          const nextMatchNumber = Math.ceil(matchNumber / 2);
+          const nextMatchRef = allMatchRefs[2][nextMatchNumber];
+          const winnerAsPlayerInfo = { id: player1.id, name: player1.name, seed: player1Seed };
+          const updateField = matchNumber % 2 !== 0 ? 'player1' : 'player2';
+          batch.update(nextMatchRef, { [updateField]: winnerAsPlayerInfo });
+        }
       });
 
       await batch.commit();
@@ -348,5 +385,3 @@ export default function PlayersPage() {
     </div>
   );
 }
-
-    
