@@ -1,3 +1,5 @@
+'use client';
+
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -5,9 +7,34 @@ import { Trophy } from "lucide-react";
 import Link from "next/link";
 import Image from "next/image";
 import { PlaceHolderImages } from "@/lib/placeholder-images";
+import { useState, useEffect } from "react";
+import { useAuth, initiateEmailSignUp, useUser } from "@/firebase";
+import { useToast } from "@/hooks/use-toast";
 
 export default function SignupPage() {
   const bgImage = PlaceHolderImages.find(p => p.id === 'login-bg');
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const auth = useAuth();
+  const { toast } = useToast();
+  const { userError, isUserLoading } = useUser();
+
+  useEffect(() => {
+    if(userError) {
+      toast({
+        variant: "destructive",
+        title: "Sign Up Failed",
+        description: userError.message,
+      });
+    }
+  }, [userError, toast]);
+
+  const handleSignUp = (e: React.FormEvent) => {
+    e.preventDefault();
+    initiateEmailSignUp(auth, email, password);
+  };
+
   return (
     <div className="w-full lg:grid lg:min-h-screen lg:grid-cols-2">
        <div className="hidden bg-muted lg:block relative">
@@ -34,10 +61,13 @@ export default function SignupPage() {
               Create an account to start managing tournaments.
             </p>
           </div>
-          <div className="grid gap-4">
+          <form onSubmit={handleSignUp} className="grid gap-4">
             <div className="grid gap-2">
               <Label htmlFor="name">Name</Label>
-              <Input id="name" placeholder="John Doe" required />
+              <Input id="name" placeholder="John Doe" required 
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+              />
             </div>
             <div className="grid gap-2">
               <Label htmlFor="email">Email</Label>
@@ -46,19 +76,24 @@ export default function SignupPage() {
                 type="email"
                 placeholder="m@example.com"
                 required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
               />
             </div>
             <div className="grid gap-2">
               <Label htmlFor="password">Password</Label>
-              <Input id="password" type="password" required />
+              <Input id="password" type="password" required 
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
             </div>
-            <Button type="submit" className="w-full">
-              Create an account
+            <Button type="submit" className="w-full" disabled={isUserLoading}>
+              {isUserLoading ? 'Creating account...' : 'Create an account'}
             </Button>
-            <Button variant="outline" className="w-full">
+            <Button variant="outline" className="w-full" disabled>
               Sign up with Google
             </Button>
-          </div>
+          </form>
           <div className="mt-4 text-center text-sm">
             Already have an account?{" "}
             <Link href="/login" className="underline text-primary">

@@ -3,9 +3,12 @@
 import Link from "next/link";
 import { Button } from "./ui/button";
 import { Sheet, SheetContent, SheetTrigger } from "./ui/sheet";
-import { Menu, Trophy } from "lucide-react";
+import { Menu, Trophy, LogOut } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
+import { useUser, useAuth } from "@/firebase";
+import { signOut } from "firebase/auth";
+import { Avatar, AvatarFallback, AvatarImage } from "./ui/avatar";
 
 const navLinks = [
   { href: "/dashboard", label: "Dashboard" },
@@ -13,6 +16,17 @@ const navLinks = [
 
 export function AppHeader() {
   const pathname = usePathname();
+  const { user, isUserLoading } = useUser();
+  const auth = useAuth();
+
+  const handleLogout = () => {
+    signOut(auth);
+  };
+
+  const getInitials = (name?: string | null) => {
+    if (!name) return '';
+    return name.split(' ').map(n => n[0]).join('').toUpperCase();
+  }
 
   return (
     <header className="sticky top-0 z-50 w-full border-b border-border/40 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
@@ -22,7 +36,7 @@ export function AppHeader() {
           <span className="font-bold font-headline">eBracket</span>
         </Link>
         <nav className="hidden md:flex items-center space-x-6 text-sm font-medium">
-          {navLinks.map((link) => (
+          {user && navLinks.map((link) => (
             <Link
               key={link.href}
               href={link.href}
@@ -36,13 +50,29 @@ export function AppHeader() {
           ))}
         </nav>
         <div className="flex flex-1 items-center justify-end space-x-4">
-          <nav className="hidden md:flex items-center space-x-2">
-            <Button asChild variant="ghost">
-              <Link href="/login">Log In</Link>
-            </Button>
-            <Button asChild>
-              <Link href="/signup">Sign Up</Link>
-            </Button>
+          <nav className="hidden md:flex items-center space-x-4">
+            {isUserLoading ? null : user ? (
+              <>
+                 <span className="text-sm text-muted-foreground">{user.email}</span>
+                 <Avatar className="h-8 w-8">
+                    <AvatarImage src={user.photoURL || ''} />
+                    <AvatarFallback>{getInitials(user.displayName)}</AvatarFallback>
+                  </Avatar>
+                <Button onClick={handleLogout} variant="ghost" size="sm">
+                  <LogOut className="mr-2 h-4 w-4" />
+                  Log Out
+                </Button>
+              </>
+            ) : (
+              <>
+                <Button asChild variant="ghost">
+                  <Link href="/login">Log In</Link>
+                </Button>
+                <Button asChild>
+                  <Link href="/signup">Sign Up</Link>
+                </Button>
+              </>
+            )}
           </nav>
           <Sheet>
             <SheetTrigger asChild>
@@ -58,7 +88,7 @@ export function AppHeader() {
                   <span className="font-bold font-headline">eBracket</span>
                 </Link>
                 <div className="flex flex-col space-y-4">
-                  {navLinks.map((link) => (
+                  {user && navLinks.map((link) => (
                     <Link
                       key={link.href}
                       href={link.href}
@@ -68,12 +98,18 @@ export function AppHeader() {
                     </Link>
                   ))}
                   <div className="flex flex-col space-y-2 pt-6">
-                    <Button asChild variant="outline">
-                      <Link href="/login">Log In</Link>
-                    </Button>
-                    <Button asChild>
-                      <Link href="/signup">Sign Up</Link>
-                    </Button>
+                    {user ? (
+                      <Button onClick={handleLogout} variant="outline">Log Out</Button>
+                    ) : (
+                      <>
+                        <Button asChild variant="outline">
+                          <Link href="/login">Log In</Link>
+                        </Button>
+                        <Button asChild>
+                          <Link href="/signup">Sign Up</Link>
+                        </Button>
+                      </>
+                    )}
                   </div>
                 </div>
               </div>
