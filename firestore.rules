@@ -141,25 +141,31 @@ service cloud.firestore {
     }
 
     /**
-     * @description Player entries for a specific tournament. Readable and Writable only by the tournament administrator.
+     * @description Player entries for a specific tournament. Readable by any signed-in user,
+     * but writable only by the tournament administrator.
      * @path /tournaments/{tournamentId}/players/{playerId}
-     * @allow (read, write) The tournament admin can read and write player entries.
-     * @deny (read, write) Any other user cannot read or write player entries.
-     * @principle Uses a `get()` call to the parent tournament to verify admin status for all operations.
+     * @allow (read) Any signed-in user can view players in a tournament.
+     * @allow (write) Only the tournament admin can add, update, or remove players.
+     * @deny (write) Any other user cannot modify player entries.
+     * @principle Separates read (public) and write (admin-only) access. `list` operations are now allowed.
      */
     match /tournaments/{tournamentId}/players/{playerId} {
-      allow read, write: if isTournamentAdmin(tournamentId);
+      allow read: if isSignedIn();
+      allow write: if isTournamentAdmin(tournamentId);
     }
 
     /**
-     * @description Match data for a specific tournament. Readable and Writable only by the tournament administrator.
+     * @description Match data for a specific tournament. Readable by any signed-in user,
+     * but writable only by the tournament administrator.
      * @path /tournaments/{tournamentId}/matches/{matchId}
-     * @allow (read, write) The tournament admin can read and write match data.
-     * @deny (read, write) Any other user cannot read or write match data.
-     * @principle Uses a `get()` call to the parent tournament to verify admin status for all operations.
+     * @allow (read) Any signed-in user can view matches in a tournament.
+     * @allow (write) Only the tournament admin can create matches or update scores.
+     * @deny (write) Any other user cannot modify match data.
+     * @principle Separates read (public) and write (admin-only) access. `list` operations are now allowed.
      */
     match /tournaments/{tournamentId}/matches/{matchId} {
-      allow read, write: if isTournamentAdmin(tournamentId);
+      allow read: if isSignedIn();
+      allow write: if isTournamentAdmin(tournamentId);
     }
   }
 }
