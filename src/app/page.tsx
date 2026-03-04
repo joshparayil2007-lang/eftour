@@ -25,10 +25,10 @@ export default function Home() {
         <div className="absolute inset-0 bg-background/70" />
         <div className="relative z-10 flex flex-col items-center justify-center h-full text-center text-foreground px-4">
           <h1 className="text-4xl md:text-6xl font-bold font-headline tracking-tight bg-gradient-to-r from-primary via-accent to-primary bg-clip-text text-transparent pb-2">
-            eBracket
+            Eftourhub
           </h1>
           <p className="mt-4 text-lg md:text-xl max-w-2xl text-foreground/80">
-            The ultimate platform for managing your eFootball tournaments.
+            The ultimate platform for managing your tournaments.
             Create, compete, and conquer.
           </p>
           <div className="mt-8 flex flex-col sm:flex-row gap-4">

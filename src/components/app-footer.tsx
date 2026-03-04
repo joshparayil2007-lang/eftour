@@ -8,10 +8,10 @@ export function AppFooter() {
         <div className="flex flex-col md:flex-row justify-between items-center text-center md:text-left">
           <div className="flex items-center space-x-2 mb-4 md:mb-0">
             <Trophy className="h-6 w-6 text-primary" />
-            <span className="font-bold font-headline text-lg">eBracket</span>
+            <span className="font-bold font-headline text-lg">Eftourhub</span>
           </div>
           <p className="text-sm text-muted-foreground order-last md:order-none mt-4 md:mt-0">
-            © {new Date().getFullYear()} eBracket. All rights reserved.
+            © {new Date().getFullYear()} Eftourhub. All rights reserved.
           </p>
           <div className="flex space-x-4">
             <Link href="#" className="text-sm text-muted-foreground hover:text-foreground">

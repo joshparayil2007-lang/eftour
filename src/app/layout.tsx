@@ -5,8 +5,8 @@ import { PageWrapper } from '@/components/page-wrapper';
 import { FirebaseClientProvider } from '@/firebase/client-provider';
 
 export const metadata: Metadata = {
-  title: 'eBracket',
-  description: 'eFootball tournament management app',
+  title: 'Eftourhub',
+  description: 'Tournament management app',
 };
 
 export default function RootLayout({

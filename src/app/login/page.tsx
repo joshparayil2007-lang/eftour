@@ -41,7 +41,7 @@ export default function LoginPage() {
           <div className="grid gap-2 text-center">
             <Link href="/" className="flex items-center justify-center space-x-2 mb-4">
               <Trophy className="h-8 w-8 text-primary" />
-              <span className="text-2xl font-bold font-headline">eBracket</span>
+              <span className="text-2xl font-bold font-headline">Eftourhub</span>
             </Link>
             <h1 className="text-3xl font-bold font-headline">Login</h1>
             <p className="text-balance text-muted-foreground">
