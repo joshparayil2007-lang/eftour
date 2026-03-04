@@ -32,7 +32,7 @@ export default function SignupPage() {
 
   const handleSignUp = (e: React.FormEvent) => {
     e.preventDefault();
-    initiateEmailSignUp(auth, email, password);
+    initiateEmailSignUp(auth, email, password, name);
   };
 
   return (
@@ -63,7 +63,7 @@ export default function SignupPage() {
           </div>
           <form onSubmit={handleSignUp} className="grid gap-4">
             <div className="grid gap-2">
-              <Label htmlFor="name">Name</Label>
+              <Label htmlFor="name">Username</Label>
               <Input id="name" placeholder="John Doe" required 
                 value={name}
                 onChange={(e) => setName(e.target.value)}
