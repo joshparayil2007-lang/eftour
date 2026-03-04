@@ -1,7 +1,7 @@
 'use client'
 
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ArrowLeft, Users, Trophy, GitMerge } from "lucide-react";
+import { ArrowLeft, Users, Trophy } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
@@ -23,7 +23,6 @@ export default function TournamentLayout({ children }: { children: React.ReactNo
 
   const getActiveTab = () => {
     if (pathname.endsWith("/players")) return "players";
-    if (pathname.endsWith("/bracket")) return "bracket";
     return "overview";
   }
 
@@ -44,7 +43,7 @@ export default function TournamentLayout({ children }: { children: React.ReactNo
       )}
       
       <Tabs value={getActiveTab()} className="w-full">
-        <TabsList className="grid w-full grid-cols-3 md:w-[400px] mb-6">
+        <TabsList className="grid w-full grid-cols-2 md:w-[280px] mb-6">
           <TabsTrigger value="overview" asChild>
             <Link href={`/tournaments/${tournamentId}`}>
               <Trophy className="mr-2 h-4 w-4" />
@@ -55,12 +54,6 @@ export default function TournamentLayout({ children }: { children: React.ReactNo
             <Link href={`/tournaments/${tournamentId}/players`}>
               <Users className="mr-2 h-4 w-4" />
               Players
-            </Link>
-          </TabsTrigger>
-          <TabsTrigger value="bracket" asChild>
-            <Link href={`/tournaments/${tournamentId}/bracket`}>
-              <GitMerge className="mr-2 h-4 w-4" />
-              Bracket
             </Link>
           </TabsTrigger>
         </TabsList>
