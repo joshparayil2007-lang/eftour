@@ -21,7 +21,7 @@ import {
 } from "@/components/ui/dialog"
 import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
-import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
+import { useCollection, useDoc, useFirestore, useMemoFirebase } from '@/firebase';
 import { collection, addDoc, doc, deleteDoc, writeBatch } from 'firebase/firestore';
 
 type Player = { id: string; name: string; eloRating?: number; seed?: number; };
@@ -38,6 +38,12 @@ export default function PlayersPage() {
   );
   const { data: players, isLoading: isLoadingPlayers } = useCollection<Omit<Player, 'id'>>(playersCollectionRef);
 
+  const tournamentRef = useMemoFirebase(
+    () => (tournamentId ? doc(firestore, "tournaments", tournamentId) : null),
+    [firestore, tournamentId]
+  );
+  const { data: tournament } = useDoc<{ adminUserId: string }>(tournamentRef);
+
   const [newPlayerName, setNewPlayerName] = useState('');
   const [newPlayerElo, setNewPlayerElo] = useState('');
   const [isDialogOpen, setIsDialogOpen] = useState(false);
@@ -48,10 +54,11 @@ export default function PlayersPage() {
   const { toast } = useToast();
 
   const handleAddPlayer = async () => {
-    if (newPlayerName.trim() === '' || !playersCollectionRef) return;
+    if (newPlayerName.trim() === '' || !playersCollectionRef || !tournament) return;
     
-    const newPlayer: Omit<Player, 'id'> = {
+    const newPlayer: Omit<Player, 'id' | 'seed'> & { adminUserId: string } = {
       name: newPlayerName.trim(),
+      adminUserId: tournament.adminUserId,
     };
     if (newPlayerElo) {
       const elo = parseInt(newPlayerElo, 10);
@@ -135,7 +142,7 @@ export default function PlayersPage() {
   };
 
   const handleConfirmBracket = async () => {
-    if (!advice || !players || !tournamentId) return;
+    if (!advice || !players || !tournamentId || !tournament) return;
 
     setIsSavingBracket(true);
     try {
@@ -165,6 +172,7 @@ export default function PlayersPage() {
           player2: player2 ? { id: player2.id, name: player2.name, seed: player2Seed } : null,
           status: 'scheduled',
           winner: matchup.player2Id === null ? player1?.id : null, // Auto-win for bye
+          tournamentAdminUserId: tournament.adminUserId,
         });
       });
 
@@ -340,3 +348,5 @@ export default function PlayersPage() {
     </div>
   );
 }
+
+    
