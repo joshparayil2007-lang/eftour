@@ -44,13 +44,24 @@ export default function CreateTournamentPage() {
       return;
     }
 
+    const participants = parseInt(maxParticipants, 10);
+    if (formatValue === 'single-elimination' && participants % 4 !== 0) {
+      toast({
+        variant: "destructive",
+        title: "Invalid Participant Number",
+        description: "For Knockout format, the number of participants must be a multiple of 4.",
+      });
+      return;
+    }
+
+
     setIsCreating(true);
     try {
       const tournamentsCollection = collection(firestore, "tournaments");
       const newTournamentDoc = await addDoc(tournamentsCollection, {
         name,
         format: formatValue,
-        maxParticipants: parseInt(maxParticipants, 10),
+        maxParticipants: participants,
         status: "Registration Open",
         adminUserId: user.uid,
         createdAt: serverTimestamp(),
@@ -59,7 +70,7 @@ export default function CreateTournamentPage() {
 
       toast({
         title: "Tournament Created",
-        description: "Your new tournament has been created successfully.",
+        description: "Your new tournament has been created successfully. Now add players.",
       });
 
       router.push(`/tournaments/${newTournamentDoc.id}`);
@@ -106,7 +117,7 @@ export default function CreateTournamentPage() {
                       <SelectValue placeholder="Select a format" />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="single-elimination">Single Elimination</SelectItem>
+                      <SelectItem value="single-elimination">Knockout</SelectItem>
                       <SelectItem value="league">League</SelectItem>
                     </SelectContent>
                   </Select>
