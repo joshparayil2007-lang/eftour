@@ -68,7 +68,7 @@ export default function CreateTournamentPage() {
         description: "Your new tournament has been created successfully.",
       });
 
-      router.push(`/tournaments/${newTournamentDoc.id}`);
+      router.push(`/tournaments/${newTournamentDoc.id}/players`);
 
     } catch (error) {
       console.error("Error creating tournament:", error);
@@ -113,7 +113,7 @@ export default function CreateTournamentPage() {
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="single-elimination">Single Elimination</SelectItem>
-                      <SelectItem value="group-stage">Group Stage</SelectItem>
+                      <SelectItem value="league">League</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
