@@ -28,11 +28,8 @@ export default function ForgotPasswordPage() {
         description: `If an account exists for ${email}, you will receive an email with instructions.`,
       });
     } catch (error: any) {
-      let description = "An unexpected error occurred. Please try again.";
-      if (error.code === 'auth/invalid-email') {
-        description = "The email address is not valid.";
-      }
-      // For security, don't reveal if a user doesn't exist. The success message handles this.
+      // For security, don't reveal if a user doesn't exist. 
+      // We show the success message regardless to prevent user enumeration attacks.
        toast({
           title: "Password Reset Email Sent",
           description: `If an account exists for ${email}, you will receive an email with instructions.`,

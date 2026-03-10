@@ -6,15 +6,16 @@ import { useUser } from '@/firebase'
 import { useEffect } from 'react'
 import { Skeleton } from './ui/skeleton'
 
-const unprotectedRoutes = ['/', '/login', '/signup'];
+const unprotectedRoutes = ['/', '/login', '/signup', '/forgot-password'];
+const authRoutes = ['/login', '/signup', '/forgot-password'];
 
 export function PageWrapper({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
   const router = useRouter()
   const { user, isUserLoading } = useUser()
 
-  const isAuthPage = pathname === '/login' || pathname === '/signup'
-  const isProtectedRoute = !unprotectedRoutes.includes(pathname)
+  const isAuthPage = authRoutes.includes(pathname);
+  const isProtectedRoute = !unprotectedRoutes.includes(pathname);
 
   useEffect(() => {
     if (!isUserLoading) {

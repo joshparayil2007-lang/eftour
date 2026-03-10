@@ -1,171 +1,20 @@
-/**
- * Core Philosophy: This ruleset enforces a security model where all actions require user authentication.
- * It combines several patterns:
- *   - Strict user ownership for private data (user profiles).
- *   - Public read access for shared data (tournaments, players) with owner-only writes.
- *   - Hierarchical control, where a tournament's administrator manages its sub-collections (players and matches).
- *
- * Data Structure:
- *   - /user_profiles/{userId}: Private user data, keyed by the user's auth UID.
- *   - /players/{playerId}: Globally visible player profiles.
- *   - /tournaments/{tournamentId}: Globally visible tournament data. This is the root for a hierarchy.
- *   - /tournaments/{tournamentId}/players/{playerId}: Players manually added for a specific tournament.
- *   - /tournaments/{tournamentId}/matches/{matchId}: Matches within a specific tournament.
- *
- * Key Security Decisions:
- *   - All access, read or write, requires a signed-in user (`request.auth != null`). There is no public unauthenticated access.
- *   - Listing all users is disallowed for privacy.
- *   - To ensure performant and secure rules, authorization data is denormalized. For example, the tournament
- *     administrator's UID is expected to be copied onto the tournament's sub-collection documents (`players` and `matches`)
- *     to avoid slow and costly `get()` calls in rules.
- *
- * Denormalization for Authorization:
- *   - The `/tournaments/{tournamentId}` document contains an `adminUserId`.
- *   - To secure the `/players` and `/matches` subcollections, this `adminUserId` MUST be denormalized
- *     and copied as `adminUserId` or `tournamentAdminUserId` field onto every document within those subcollections. This allows
- *     for direct ownership checks without needing to read the parent tournament document.
- *
- * Structural Segregation:
- *   - User-private data (`/user_profiles`) is in its own top-level collection, completely separate from the
- *     publicly-readable application data (`/tournaments`, `/players`). This segregation simplifies rules
- *     and makes public list queries safe and efficient.
- */
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // --------------------------------
-    // Helper Functions
-    // --------------------------------
-
-    /**
-     * Checks if a user is authenticated.
-     */
     function isSignedIn() {
       return request.auth != null;
     }
 
-    /**
-     * Checks if the currently authenticated user's UID matches the provided userId.
-     * This is the primary function for enforcing document ownership.
-     */
     function isOwner(userId) {
       return isSignedIn() && request.auth.uid == userId;
     }
-    
-    function isTournamentAdmin(tournamentId) {
-      return isSignedIn() && request.auth.uid == get(/databases/$(database)/documents/tournaments/$(tournamentId)).data.adminUserId;
-    }
 
-    /**
-     * Combines an ownership check with a verification that the document already exists.
-     * Crucial for secure update and delete operations.
-     */
-    function isExistingOwner(userId) {
-      return isOwner(userId) && resource != null;
-    }
-
-    /**
-     * Checks if an incoming field on a create operation matches the user's auth UID.
-     * Used to ensure a user correctly assigns themselves as the owner of a new document.
-     */
-    function isCreatingOwn(fieldName) {
-      return request.resource.data[fieldName] == request.auth.uid;
-    }
-
-    /**
-     * Checks if a specific field is being changed during an update operation.
-     * Used to make critical relational fields like ownership IDs immutable.
-     */
-    function isImmutable(field) {
-      return request.resource.data[field] == resource.data[field];
-    }
-
-
-    // --------------------------------
-    // Collection Rules
-    // --------------------------------
-
-    /**
-     * @description A user's own profile. Users can only read and write their own document.
-     * @path /user_profiles/{userId}
-     * @allow (get, create, update, delete) A signed-in user (auth.uid: 'user_abc') accessing their own profile document at `/user_profiles/user_abc`.
-     * @deny (get) A signed-in user (auth.uid: 'user_xyz') attempting to access `/user_profiles/user_abc`.
-     * @deny (list) Any user attempting to list all documents in the `/user_profiles` collection.
-     * @principle Restricts access to a user's own data tree using path-based ownership.
-     */
     match /user_profiles/{userId} {
-      allow get: if isOwner(userId);
-      allow list: if false; // Disallow listing all user profiles for privacy
-      allow create: if isOwner(userId) && request.resource.data.id == userId;
-      allow update: if isExistingOwner(userId) && isImmutable('id');
-      allow delete: if isExistingOwner(userId);
+      allow read, write: if isOwner(userId);
+      allow list: if false; 
     }
 
-    /**
-     * @description Publicly readable player profiles. Can be created by any signed-in user,
-     * but can only be modified by the user who owns the profile.
-     * @path /players/{playerId}
-     * @allow (get, list) Any signed-in user can read any player profile or list all players.
-     * @allow (create) A signed-in user (auth.uid: 'user_abc') creating a player profile with a `userId` field of 'user_abc'.
-     * @allow (update) The owning user (auth.uid: 'user_abc') updating a player document where `resource.data.userId` is 'user_abc'.
-     * @deny (create) A signed-in user trying to create a player profile for another user.
-     * @deny (update) A signed-in user trying to update a player profile they do not own.
-     * @principle Implements a "Public Read, Owner-Only Write" pattern based on a `userId` field in the document.
-     */
-    match /players/{playerId} {
-      allow get: if isSignedIn();
-      allow list: if isSignedIn();
-      allow create: if isSignedIn() && isCreatingOwn('userId');
-      allow update: if isExistingOwner(resource.data.userId) && isImmutable('userId');
-      allow delete: if isExistingOwner(resource.data.userId);
-    }
-
-    /**
-     * @description Publicly readable tournament information. Can be created by any signed-in user,
-     * who then becomes the administrator for that tournament.
-     * @path /tournaments/{tournamentId}
-     * @allow (get, list) Any signed-in user can read any tournament or list all tournaments.
-     * @allow (create) A signed-in user (auth.uid: 'admin_abc') creating a tournament with an `adminUserId` field of 'admin_abc'.
-     * @allow (update) The tournament admin (auth.uid: 'admin_abc') updating a tournament where `resource.data.adminUserId` is 'admin_abc'.
-     * @deny (create) A signed-in user trying to create a tournament and assign a different user as the admin.
-     * @deny (update, delete) A signed-in user attempting to modify a tournament they do not administer.
-     * @principle Enforces document ownership for writes using an `adminUserId` field, while allowing reads for all authenticated users.
-     */
-    match /tournaments/{tournamentId} {
-      allow get: if isSignedIn();
-      allow list: if isSignedIn();
-      allow create: if isSignedIn() && isCreatingOwn('adminUserId');
-      allow update: if isExistingOwner(resource.data.adminUserId) && isImmutable('adminUserId');
-      allow delete: if isExistingOwner(resource.data.adminUserId);
-    }
-
-    /**
-     * @description Player entries for a specific tournament. Readable by any signed-in user,
-     * but writable only by the tournament administrator.
-     * @path /tournaments/{tournamentId}/players/{playerId}
-     * @allow (read) Any signed-in user can view players in a tournament.
-     * @allow (write) Only the tournament admin can add, update, or remove players.
-     * @deny (write) Any other user cannot modify player entries.
-     * @principle Separates read (public) and write (admin-only) access. `list` operations are now allowed.
-     */
-    match /tournaments/{tournamentId}/players/{playerId} {
-      allow read: if isSignedIn();
-      allow write: if isTournamentAdmin(tournamentId);
-    }
-
-    /**
-     * @description Match data for a specific tournament. Readable by any signed-in user,
-     * but writable only by the tournament administrator.
-     * @path /tournaments/{tournamentId}/matches/{matchId}
-     * @allow (read) Any signed-in user can view matches in a tournament.
-     * @allow (write) Only the tournament admin can create matches or update scores.
-     * @deny (write) Any other user cannot modify match data.
-     * @principle Separates read (public) and write (admin-only) access. `list` operations are now allowed.
-     */
-    match /tournaments/{tournamentId}/matches/{matchId} {
-      allow read: if isSignedIn();
-      allow write: if isTournamentAdmin(tournamentId);
-    }
+    // Remove all tournament-related rules
   }
 }

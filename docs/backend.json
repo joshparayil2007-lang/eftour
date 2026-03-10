@@ -4,11 +4,11 @@
       "$schema": "http://json-schema.org/draft-07/schema#",
       "title": "UserProfile",
       "type": "object",
-      "description": "Represents a user within the Eftourhub application, storing their profile information and role. This entity does not store authentication credentials.",
+      "description": "Represents a user within the Eftourhub application, storing their profile information. This entity does not store authentication credentials.",
       "properties": {
         "id": {
           "type": "string",
-          "description": "Unique identifier for the UserProfile entity."
+          "description": "Unique identifier for the UserProfile entity, matching the Firebase Auth UID."
         },
         "username": {
           "type": "string",
@@ -16,21 +16,12 @@
         },
         "email": {
           "type": "string",
-          "description": "The user's email address, used for communication. (Not for authentication)",
+          "description": "The user's email address, used for communication and identification.",
           "format": "email"
-        },
-        "role": {
-          "type": "string",
-          "description": "The role of the user, e.g., 'admin' for tournament management or 'participant' for players."
         },
         "createdAt": {
           "type": "string",
           "description": "Timestamp when the user profile was created.",
-          "format": "date-time"
-        },
-        "updatedAt": {
-          "type": "string",
-          "description": "Timestamp when the user profile was last updated.",
           "format": "date-time"
         }
       },
@@ -38,231 +29,13 @@
         "id",
         "username",
         "email",
-        "role",
-        "createdAt"
-      ]
-    },
-    "Tournament": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
-      "title": "Tournament",
-      "type": "object",
-      "description": "Represents a tournament created and managed within the application.",
-      "properties": {
-        "id": {
-          "type": "string",
-          "description": "Unique identifier for the Tournament entity."
-        },
-        "name": {
-          "type": "string",
-          "description": "The official name of the tournament."
-        },
-        "format": {
-          "type": "string",
-          "description": "The structure of the tournament, e.g., 'single-elimination', 'group-stage'."
-        },
-        "maxParticipants": {
-          "type": "number",
-          "description": "The maximum number of players or teams allowed to register for the tournament."
-        },
-        "status": {
-          "type": "string",
-          "description": "The current status of the tournament, e.g., 'registration-open', 'in-progress', 'completed'."
-        },
-        "adminUserId": {
-          "type": "string",
-          "description": "Reference to the UserProfile who created or is managing this tournament. (Relationship: UserProfile 1:N Tournament)"
-        },
-        "createdAt": {
-          "type": "string",
-          "description": "Timestamp when the tournament was created.",
-          "format": "date-time"
-        },
-        "updatedAt": {
-          "type": "string",
-          "description": "Timestamp when the tournament was last updated.",
-          "format": "date-time"
-        }
-      },
-      "required": [
-        "id",
-        "name",
-        "format",
-        "maxParticipants",
-        "status",
-        "adminUserId",
-        "createdAt"
-      ]
-    },
-    "Player": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
-      "title": "Player",
-      "type": "object",
-      "description": "Represents an individual player, potentially participating in multiple tournaments.",
-      "properties": {
-        "id": {
-          "type": "string",
-          "description": "Unique identifier for the Player entity."
-        },
-        "gamertag": {
-          "type": "string",
-          "description": "The player's in-game name or preferred handle."
-        },
-        "realName": {
-          "type": "string",
-          "description": "The player's real-world name (optional for display purposes)."
-        },
-        "userId": {
-          "type": "string",
-          "description": "Optional reference to a UserProfile if this player is also a registered app user. (Relationship: UserProfile 1:N Player)"
-        },
-        "skillRating": {
-          "type": "number",
-          "description": "A numerical rating reflecting the player's skill, used for AI seeding suggestions."
-        },
-        "favoriteTeam": {
-          "type": "string",
-          "description": "The player's preferred team."
-        },
-        "createdAt": {
-          "type": "string",
-          "description": "Timestamp when the player profile was created.",
-          "format": "date-time"
-        },
-        "updatedAt": {
-          "type": "string",
-          "description": "Timestamp when the player profile was last updated.",
-          "format": "date-time"
-        }
-      },
-      "required": [
-        "id",
-        "gamertag",
-        "createdAt"
-      ]
-    },
-    "TournamentParticipant": {
-      "title": "Tournament Participant",
-      "type": "object",
-      "description": "Represents a player manually added to a specific tournament by an admin.",
-      "properties": {
-        "name": {
-          "type": "string",
-          "description": "The name of the participant."
-        },
-        "eloRating": {
-          "type": "number",
-          "description": "The ELO rating of the participant, if provided."
-        },
-        "seed": {
-          "type": "number",
-          "description": "The seed assigned to the participant for the tournament."
-        },
-        "adminUserId": {
-          "type": "string",
-          "description": "Denormalized ID of the tournament admin for security rules."
-        },
-        "goalsScored": {
-          "type": "number",
-          "description": "Total goals scored by the participant in the tournament."
-        }
-      },
-      "required": [
-        "name",
-        "adminUserId"
-      ]
-    },
-    "Match": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
-      "title": "Match",
-      "type": "object",
-      "description": "Represents a single match played within a tournament, storing participants, results, and status.",
-      "properties": {
-        "id": {
-          "type": "string",
-          "description": "Unique identifier for the Match entity."
-        },
-        "tournamentId": {
-          "type": "string",
-          "description": "Reference to the Tournament this match belongs to. (Relationship: Tournament 1:N Match)"
-        },
-        "roundNumber": {
-          "type": "number",
-          "description": "The number of the round in which this match takes place (e.g., 1, 2, quarterfinals)."
-        },
-        "matchNumberInRound": {
-          "type": "number",
-          "description": "A sequential number identifying the match within its specific round."
-        },
-        "player1TournamentPlayerId": {
-          "type": "string",
-          "description": "Reference to the TournamentPlayer representing Player 1 in this match. (Relationship: TournamentPlayer 1:N Match)"
-        },
-        "player2TournamentPlayerId": {
-          "type": "string",
-          "description": "Reference to the TournamentPlayer representing Player 2 in this match. (Relationship: TournamentPlayer 1:N Match)"
-        },
-        "player1Name": {
-          "type": "string",
-          "description": "Denormalized name of player 1 for display."
-        },
-        "player2Name": {
-          "type": "string",
-          "description": "Denormalized name of player 2 for display."
-        },
-        "player1Score": {
-          "type": "number",
-          "description": "The score achieved by Player 1 in the match."
-        },
-        "player2Score": {
-          "type": "number",
-          "description": "The score achieved by Player 2 in the match."
-        },
-        "winnerTournamentPlayerId": {
-          "type": "string",
-          "description": "Reference to the TournamentPlayer who won this match. Null if the match is not yet completed. (Relationship: TournamentPlayer 1:N Match)"
-        },
-        "status": {
-          "type": "string",
-          "description": "The current status of the match, e.g., 'scheduled', 'in-progress', 'completed'."
-        },
-        "scheduledDateTime": {
-          "type": "string",
-          "description": "The scheduled date and time for the match.",
-          "format": "date-time"
-        },
-        "resultEntryDateTime": {
-          "type": "string",
-          "description": "Timestamp when the match results were entered or last updated.",
-          "format": "date-time"
-        },
-        "createdAt": {
-          "type": "string",
-          "description": "Timestamp when the match was created.",
-          "format": "date-time"
-        },
-        "updatedAt": {
-          "type": "string",
-          "description": "Timestamp when the match was last updated.",
-          "format": "date-time"
-        }
-      },
-      "required": [
-        "id",
-        "tournamentId",
-        "roundNumber",
-        "matchNumberInRound",
-        "player1TournamentPlayerId",
-        "player2TournamentPlayerId",
-        "status",
-        "scheduledDateTime",
         "createdAt"
       ]
     }
   },
   "auth": {
     "providers": [
-      "password",
-      "anonymous"
+      "password"
     ]
   },
   "firestore": {
@@ -274,82 +47,9 @@
           "schema": {
             "$ref": "#/backend/entities/UserProfile"
           },
-          "description": "Stores individual user profiles. Read/write access is restricted to the authenticated user owning the profile (`request.auth.uid == userId`). Contains the user's global `role` for application-wide authorization checks. This collection helps ensure DBAC for global roles."
-        }
-      },
-      {
-        "path": "/players/{playerId}",
-        "definition": {
-          "entityName": "Player",
-          "schema": {
-            "$ref": "#/backend/entities/Player"
-          },
-          "description": "Stores individual player profiles, which may or may not be directly linked to an app UserProfile. Read access is available for all authenticated users to facilitate matchmaking and discovery. Write access is restricted to global administrators or the owning user if `Player.userId` matches `request.auth.uid`. Supports QAPs by allowing efficient listing of all players.",
-          "params": [
-            {
-              "name": "playerId",
-              "description": "The unique identifier for the Player."
-            }
-          ]
-        }
-      },
-      {
-        "path": "/tournaments/{tournamentId}",
-        "definition": {
-          "entityName": "Tournament",
-          "schema": {
-            "$ref": "#/backend/entities/Tournament"
-          },
-          "description": "Stores details for each tournament. Read access is available for all authenticated users to browse. Write and delete operations are restricted to the `adminUserId` specified within the tournament document. Includes `adminUserId` for authorization independence, allowing direct ownership checks.",
-          "params": [
-            {
-              "name": "tournamentId",
-              "description": "The unique identifier for the Tournament."
-            }
-          ]
-        }
-      },
-      {
-        "path": "/tournaments/{tournamentId}/players/{playerId}",
-        "definition": {
-          "entityName": "TournamentParticipant",
-          "schema": {
-            "$ref": "#/backend/entities/TournamentParticipant"
-          },
-          "description": "Stores players manually registered for a specific tournament. Read access is public for authenticated users. Write access is restricted to the tournament administrator, verified by a denormalized `adminUserId` field on each player document.",
-          "params": [
-            {
-              "name": "tournamentId",
-              "description": "The unique identifier of the parent Tournament."
-            },
-            {
-              "name": "playerId",
-              "description": "The unique identifier for the player entry in this tournament."
-            }
-          ]
-        }
-      },
-      {
-        "path": "/tournaments/{tournamentId}/matches/{matchId}",
-        "definition": {
-          "entityName": "Match",
-          "schema": {
-            "$ref": "#/backend/entities/Match"
-          },
-          "description": "Stores individual match data, including participants and results, within a tournament. Includes denormalized `tournamentAdminUserId` (copied from the parent Tournament) for authorization independence, allowing tournament administrators to enter/update results without requiring `get()` calls.",
-          "params": [
-            {
-              "name": "tournamentId",
-              "description": "The unique identifier of the parent Tournament."
-            },
-            {
-              "name": "matchId",
-              "description": "The unique identifier for the Match."
-            }
-          ]
+          "description": "Stores individual user profiles. Read/write access is restricted to the authenticated user owning the profile."
         }
       }
-    ],
-    "reasoning": "The Firestore structure prioritizes Authorization Independence and Structural Segregation to ensure robust, debuggable security rules and scalable queries. \n\n1.  **Authorization Independence (Strategy A):** We avoid `get()` calls in security rules by denormalizing critical authorization data. \n    *   For `players` documents (in `/tournaments/{tournamentId}/players/{playerId}`), the `adminUserId` from the parent `Tournament` document is copied into each `player` document. This allows security rules to instantly check `request.auth.uid == resource.data.adminUserId` for managing players within a tournament without fetching the parent tournament.\n    *   For `Match` documents (in `/tournaments/{tournamentId}/matches/{matchId}`), the `tournamentAdminUserId` is also denormalized. This enables rules to check `request.auth.uid == resource.data.tournamentAdminUserId` for entering match results without requiring a `get()` call to the parent `Tournament`.\n\n2.  **Structural Segregation (Strategy B):** Data is organized into collections based on its security posture and logical hierarchy:\n    *   `/user_profiles/{userId}`: Private data, accessible primarily by the owning user (`request.auth.uid == userId`). Contains the user's global `role` for broader application authorization.\n    *   `/players/{playerId}`: Global, public-readable player profiles. Write access is restricted to authenticated users for their own profiles (if `Player.userId` matches `request.auth.uid`) or global administrators.\n    *   `/tournaments/{tournamentId}`: Publicly readable tournament information, allowing all authenticated users to browse. Write access is restricted to the `adminUserId` specified in the document.\n    *   `/tournaments/{tournamentId}/players/{playerId}` and `/tournaments/{tournamentId}/matches/{matchId}`: These are subcollections, logically nested under a specific tournament. Access to these is primarily driven by the `adminUserId` or `tournamentAdminUserId` (denormalized) for write operations, or public read access for viewing within the context of a specific tournament.\n\n3.  **QAPs (Rules are not Filters):**\n    *   **Path-Based Ownership:** The `/user_profiles/{userId}` collection leverages `request.auth.uid == userId` for simple, efficient, and secure access control for user profiles. \n    *   **Global Collections:** Collections like `/players` and `/tournaments` are designed for broad `list` operations (e.g., 'show all available players' or 'show all ongoing tournaments') for authenticated users. \n    *   **Hierarchical Subcollections:** Subcollections (`players`, `matches`) are always accessed within the context of a parent `tournamentId`. This naturally scopes `list` operations to a specific tournament. The denormalization of the admin ID further ensures that write access checks within these subcollections are direct and efficient.\n\nThis design minimizes complex rule logic, supports atomic operations, and enables efficient querying for the core features of the Eftourhub application."
+    ]
   }
 }
