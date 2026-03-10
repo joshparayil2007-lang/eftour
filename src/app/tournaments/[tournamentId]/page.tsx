@@ -182,25 +182,51 @@ function MatchScoreForm({ match, tournamentId, tournamentType, disabled }: { mat
     );
 }
 
-function GoldenBootCard({ players }: { players: Player[] }) {
+function GoldenBootCard({ players, tournamentStatus }: { players: Player[]; tournamentStatus: 'draft' | 'active' | 'completed' }) {
     const topScorers = [...players]
         .sort((a, b) => (b.goalsScored || 0) - (a.goalsScored || 0))
-        .filter(p => (p.goalsScored || 0) > 0)
-        .slice(0, 5);
+        .filter(p => (p.goalsScored || 0) > 0);
+
+    const isCompleted = tournamentStatus === 'completed';
+
+    if (isCompleted && topScorers.length > 0) {
+        const topScore = topScorers[0].goalsScored || 0;
+        const winners = topScorers.filter(p => p.goalsScored === topScore);
+
+        return (
+            <Card>
+                <CardHeader className="text-center">
+                    <div className="flex justify-center">
+                        <Flame className="h-12 w-12 text-yellow-500" />
+                    </div>
+                    <CardTitle className="text-2xl font-bold font-headline mt-2">Golden Boot Winner{winners.length > 1 ? 's' : ''}!</CardTitle>
+                </CardHeader>
+                <CardContent className="text-center">
+                    {winners.map(winner => (
+                        <div key={winner.id} className="mb-4">
+                            <p className="text-2xl font-bold text-primary">{winner.name}</p>
+                            <p className="text-muted-foreground">{winner.goalsScored} Goals</p>
+                        </div>
+                    ))}
+                    <p className="text-sm text-muted-foreground mt-4">Congratulations on being the top scorer!</p>
+                </CardContent>
+            </Card>
+        );
+    }
 
     return (
         <Card>
             <CardHeader>
-                <CardTitle className="flex items-center gap-2"><Flame /> Golden Boot</CardTitle>
+                <CardTitle className="flex items-center gap-2"><Flame /> Golden Boot Standings</CardTitle>
                 <CardDescription>Top scorers in the tournament.</CardDescription>
             </CardHeader>
             <CardContent>
                 {topScorers.length > 0 ? (
                     <div className="space-y-4">
-                        {topScorers.map((player, index) => (
+                        {topScorers.slice(0, 5).map((player, index) => (
                             <div key={player.id} className="flex items-center justify-between">
                                 <div className="flex items-center gap-3">
-                                    <span className="font-bold text-muted-foreground w-6 text-center">{index + 1}</span>
+                                    <span className={cn("font-bold text-muted-foreground w-6 text-center", index < 3 && "text-lg")}>{index + 1}</span>
                                     <p>{player.name}</p>
                                 </div>
                                 <p className="font-bold">{player.goalsScored} goals</p>
@@ -579,7 +605,7 @@ export default function TournamentPage() {
                             </TabsContent>
                         )}
                         <TabsContent value="stats" className="mt-6">
-                            <GoldenBootCard players={players || []} />
+                            <GoldenBootCard players={players || []} tournamentStatus={tournament.status}/>
                         </TabsContent>
                      </Tabs>
                     

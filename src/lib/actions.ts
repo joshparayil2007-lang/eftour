@@ -133,7 +133,7 @@ export async function generateFixtures(tournamentId: string) {
             const numRounds = playerCount - 1;
             const half = playerCount / 2;
             
-            const playerIndexes = originalPlayers.map((_, i) => i);
+            let playerIndexes = originalPlayers.map((_, i) => i);
             const rounds = [];
 
             for (let round = 0; round < numRounds; round++) {
@@ -148,8 +148,11 @@ export async function generateFixtures(tournamentId: string) {
                 rounds.push(matches);
 
                 // Rotate player indexes
-                const last = playerIndexes.pop()!;
-                playerIndexes.splice(1, 0, last);
+                playerIndexes = playerIndexes.map((_, i) => {
+                    if (i === 0) return 0;
+                    if (i === 1) return playerIndexes[playerCount - 1];
+                    return playerIndexes[i - 1];
+                });
             }
             
             rounds.forEach((roundMatches, index) => {
@@ -326,6 +329,47 @@ export async function updateMatchScore(values: z.infer<typeof UpdateScoreSchema>
             }
         }
     });
+
+    // After transaction, check for league completion
+    const tournamentRef = doc(firestore, 'tournaments', tournamentId);
+    const tournamentDoc = await getDoc(tournamentRef);
+    const tournament = tournamentDoc.data();
+
+    if (tournament && tournament.type === 'league' && tournament.status !== 'completed') {
+      const matchesQuery = query(collection(firestore, 'tournaments', tournamentId, 'matches'), where('status', '==', 'pending'));
+      const pendingMatchesSnap = await getDocs(matchesQuery);
+
+      if (pendingMatchesSnap.empty) {
+        // All matches are completed, find the winner
+        const playersQuery = query(collection(firestore, 'tournaments', tournamentId, 'players'));
+        const playersSnap = await getDocs(playersQuery);
+        const players = playersSnap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+
+        if (players.length > 0) {
+          const sortedPlayers = [...players].sort((a: any, b: any) => {
+              const pointsDiff = (b.points || 0) - (a.points || 0);
+              if (pointsDiff !== 0) return pointsDiff;
+      
+              const aGoalDiff = (a.goalsScored || 0) - (a.goalsAgainst || 0);
+              const bGoalDiff = (b.goalsScored || 0) - (b.goalsAgainst || 0);
+              const goalDiff = bGoalDiff - aGoalDiff;
+              if (goalDiff !== 0) return goalDiff;
+      
+              return (b.goalsScored || 0) - (a.goalsScored || 0);
+          });
+
+          const winner = sortedPlayers[0];
+          if (winner) {
+            await updateDoc(tournamentRef, {
+                status: 'completed',
+                winnerId: winner.id,
+                winnerName: winner.name,
+            });
+          }
+        }
+      }
+    }
+    
     return { success: true };
 
   } catch (error: any) {
