@@ -10,11 +10,37 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == userId;
     }
 
+    // Checks if the user is the admin of the tournament document.
+    function isTournamentAdmin(tournamentId) {
+      return isSignedIn() && request.auth.uid == get(/databases/$(database)/documents/tournaments/$(tournamentId)).data.adminUserId;
+    }
+
     match /user_profiles/{userId} {
       allow read, write: if isOwner(userId);
       allow list: if false; 
     }
 
-    // Remove all tournament-related rules
+    match /tournaments/{tournamentId} {
+      // Any signed-in user can create a tournament, but they must be the admin.
+      allow create: if isSignedIn() && request.resource.data.adminUserId == request.auth.uid;
+      // Any signed-in user can read tournament details.
+      allow read: if isSignedIn();
+      // Only the tournament admin can update or delete it.
+      allow update, delete: if isTournamentAdmin(tournamentId);
+
+      match /players/{playerId} {
+        // The tournament admin can create/write players.
+        allow create, write: if isTournamentAdmin(tournamentId);
+        // Any signed-in user can read player lists.
+        allow read: if isSignedIn();
+      }
+
+      match /matches/{matchId} {
+         // The tournament admin can create/write matches.
+        allow create, write: if isTournamentAdmin(tournamentId);
+        // Any signed-in user can read match lists.
+        allow read: if isSignedIn();
+      }
+    }
   }
 }

@@ -6,49 +6,72 @@
       "type": "object",
       "description": "Represents a user within the Eftourhub application, storing their profile information. This entity does not store authentication credentials.",
       "properties": {
-        "id": {
-          "type": "string",
-          "description": "Unique identifier for the UserProfile entity, matching the Firebase Auth UID."
-        },
-        "username": {
-          "type": "string",
-          "description": "The display name or handle of the user within the application."
-        },
-        "email": {
-          "type": "string",
-          "description": "The user's email address, used for communication and identification.",
-          "format": "email"
-        },
-        "createdAt": {
-          "type": "string",
-          "description": "Timestamp when the user profile was created.",
-          "format": "date-time"
-        }
+        "id": { "type": "string", "description": "Unique identifier for the UserProfile entity, matching the Firebase Auth UID." },
+        "username": { "type": "string", "description": "The display name or handle of the user within the application." },
+        "email": { "type": "string", "description": "The user's email address, used for communication and identification.", "format": "email" },
+        "createdAt": { "type": "string", "description": "Timestamp when the user profile was created.", "format": "date-time" }
       },
-      "required": [
-        "id",
-        "username",
-        "email",
-        "createdAt"
-      ]
+      "required": ["id", "username", "email", "createdAt"]
+    },
+    "Tournament": {
+      "title": "Tournament",
+      "description": "Represents a tournament event.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "description": "The name of the tournament." },
+        "type": { "type": "string", "enum": ["knockout", "league"], "description": "The format of the tournament." },
+        "numberOfPlayers": { "type": "number", "description": "The total number of players in the tournament." },
+        "adminUserId": { "type": "string", "description": "The Firebase Auth UID of the user who created the tournament." },
+        "createdAt": { "type": "object", "description": "Timestamp when the tournament was created." },
+        "status": { "type": "string", "enum": ["draft", "active", "completed"], "description": "The current status of the tournament." }
+      },
+      "required": ["name", "type", "numberOfPlayers", "adminUserId", "createdAt", "status"]
+    },
+    "Player": {
+      "title": "Player",
+      "description": "Represents a participant in a tournament.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "description": "The name of the player." },
+        "tournamentId": { "type": "string", "description": "The ID of the tournament this player belongs to." },
+        "adminUserId": { "type": "string", "description": "The Firebase Auth UID of the user who created the tournament." }
+      },
+      "required": ["name", "tournamentId", "adminUserId"]
+    },
+    "Match": {
+      "title": "Match",
+      "description": "Represents a single match within a tournament.",
+      "type": "object",
+      "properties": {
+        "tournamentId": { "type": "string" },
+        "round": { "type": "number" },
+        "player1Id": { "type": "string" },
+        "player2Id": { "type": "string" },
+        "player1Name": { "type": "string" },
+        "player2Name": { "type": "string" },
+        "status": { "type": "string", "enum": ["pending", "completed"] }
+      },
+      "required": ["tournamentId", "round", "player1Id", "player2Id", "player1Name", "player2Name", "status"]
     }
   },
-  "auth": {
-    "providers": [
-      "password"
-    ]
-  },
+  "auth": { "providers": ["password"] },
   "firestore": {
     "structure": [
       {
         "path": "/user_profiles/{userId}",
-        "definition": {
-          "entityName": "UserProfile",
-          "schema": {
-            "$ref": "#/backend/entities/UserProfile"
-          },
-          "description": "Stores individual user profiles. Read/write access is restricted to the authenticated user owning the profile."
-        }
+        "definition": { "entityName": "UserProfile", "schema": { "$ref": "#/backend/entities/UserProfile" }, "description": "Stores individual user profiles." }
+      },
+      {
+        "path": "/tournaments/{tournamentId}",
+        "definition": { "entityName": "Tournament", "schema": { "$ref": "#/backend/entities/Tournament" }, "description": "Stores tournament data." }
+      },
+      {
+        "path": "/tournaments/{tournamentId}/players/{playerId}",
+        "definition": { "entityName": "Player", "schema": { "$ref": "#/backend/entities/Player" }, "description": "Stores players for a tournament." }
+      },
+      {
+        "path": "/tournaments/{tournamentId}/matches/{matchId}",
+        "definition": { "entityName": "Match", "schema": { "$ref": "#/backend/entities/Match" }, "description": "Stores matches for a tournament." }
       }
     ]
   }
