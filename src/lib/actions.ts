@@ -113,19 +113,21 @@ export async function generateFixtures(tournamentId: string) {
                 }
             }
         } else if (tournament.type === 'league') {
-             let leaguePlayers: ({id: string, name: string})[] = [...players];
-            if (leaguePlayers.length % 2 !== 0) {
-                leaguePlayers.push({ id: 'bye', name: 'Bye' });
+             let originalPlayers: ({id: string, name: string})[] = [...players];
+            if (originalPlayers.length % 2 !== 0) {
+                originalPlayers.push({ id: 'bye', name: 'Bye' });
             }
 
-            const playerCount = leaguePlayers.length;
+            const playerCount = originalPlayers.length;
             const numRounds = playerCount - 1;
 
+            // --- Generate Fixtures for Leg 1 ---
+            let rotatingPlayers = [...originalPlayers];
             for (let round = 0; round < numRounds; round++) {
                 const matchday = round + 1;
                 for (let i = 0; i < playerCount / 2; i++) {
-                    const player1 = leaguePlayers[i];
-                    const player2 = leaguePlayers[playerCount - 1 - i];
+                    const player1 = rotatingPlayers[i];
+                    const player2 = rotatingPlayers[playerCount - 1 - i];
 
                     if (player1.id !== 'bye' && player2.id !== 'bye') {
                         const newMatchRef = doc(matchesRef);
@@ -140,11 +142,39 @@ export async function generateFixtures(tournamentId: string) {
                         });
                     }
                 }
-
                 // Rotate players for the next round, keeping the first player fixed.
-                const last = leaguePlayers.pop();
+                const last = rotatingPlayers.pop();
                 if (last) {
-                    leaguePlayers.splice(1, 0, last);
+                    rotatingPlayers.splice(1, 0, last);
+                }
+            }
+            
+            // --- Generate Fixtures for Leg 2 (reverse) ---
+            rotatingPlayers = [...originalPlayers]; // Reset for second leg rotation
+            for (let round = 0; round < numRounds; round++) {
+                const matchday = round + 1 + numRounds; // Continue matchday numbering
+                for (let i = 0; i < playerCount / 2; i++) {
+                    const player1 = rotatingPlayers[i];
+                    const player2 = rotatingPlayers[playerCount - 1 - i];
+
+                    if (player1.id !== 'bye' && player2.id !== 'bye') {
+                        const newMatchRef = doc(matchesRef);
+                        // Swap players for the return fixture
+                        batch.set(newMatchRef, {
+                            tournamentId,
+                            round: matchday,
+                            player1Id: player2.id, // Swapped
+                            player2Id: player1.id, // Swapped
+                            player1Name: player2.name, // Swapped
+                            player2Name: player1.name, // Swapped
+                            status: 'pending',
+                        });
+                    }
+                }
+                 // Rotate players for the next round, keeping the first player fixed.
+                const last = rotatingPlayers.pop();
+                if (last) {
+                    rotatingPlayers.splice(1, 0, last);
                 }
             }
         }
