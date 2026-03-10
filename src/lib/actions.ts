@@ -1,7 +1,7 @@
 'use client';
 
 import { z } from 'zod';
-import { getFirestore, addDoc, collection, serverTimestamp, getDocs, doc, writeBatch, updateDoc, getDoc } from 'firebase/firestore';
+import { getFirestore, addDoc, collection, serverTimestamp, getDocs, doc, writeBatch, updateDoc, getDoc, query, where } from 'firebase/firestore';
 import { initializeFirebase } from '@/firebase'; 
 
 
@@ -129,32 +129,88 @@ export async function updateMatchScore(values: z.infer<typeof UpdateScoreSchema>
 
   const { matchId, tournamentId, player1Score, player2Score } = validatedFields.data;
 
-  // In knockout, a draw is not possible.
   if (player1Score === player2Score) {
       return { error: 'Scores cannot be a draw in a knockout tournament.' };
   }
 
-  try {
-    const matchRef = doc(firestore, 'tournaments', tournamentId, 'matches', matchId);
-    const matchSnap = await getDoc(matchRef);
+  const batch = writeBatch(firestore);
 
+  try {
+    const tournamentRef = doc(firestore, 'tournaments', tournamentId);
+    const matchRef = doc(firestore, 'tournaments', tournamentId, 'matches', matchId);
+    
+    const matchSnap = await getDoc(matchRef);
     if (!matchSnap.exists()) {
         return { error: 'Match not found.' };
     }
-
     const matchData = matchSnap.data();
+
+    // 1. Update the current match
     const winnerId = player1Score > player2Score ? matchData.player1Id : matchData.player2Id;
     
-    await updateDoc(matchRef, {
+    batch.update(matchRef, {
       player1Score,
       player2Score,
       winnerId,
       status: 'completed',
     });
 
+    // 2. Check if the round is complete
+    const currentRound = matchData.round;
+    const q = query(collection(firestore, 'tournaments', tournamentId, 'matches'), where('round', '==', currentRound));
+    const roundMatchesSnap = await getDocs(q);
+    
+    const allMatchesInRound = roundMatchesSnap.docs.map(d => ({id: d.id, ...d.data() as any}));
+
+    // Check if every match in this round is now considered complete
+    const allRoundMatchesCompleted = allMatchesInRound.every(m => m.status === 'completed' || m.id === matchId);
+
+    if (allRoundMatchesCompleted) {
+        const winners = allMatchesInRound.map(m => {
+            const matchWinnerId = m.id === matchId ? winnerId : m.winnerId;
+            const matchWinnerName = matchWinnerId === m.player1Id ? m.player1Name : m.player2Name;
+            return { id: matchWinnerId, name: matchWinnerName };
+        });
+
+        // If only one winner, tournament is over
+        if (winners.length === 1) {
+            const finalWinner = winners[0];
+            batch.update(tournamentRef, {
+                status: 'completed',
+                winnerId: finalWinner.id,
+                winnerName: finalWinner.name,
+            });
+        } else {
+            // 3. Generate next round
+            const nextRound = currentRound + 1;
+            const shuffledWinners = winners.sort(() => 0.5 - Math.random());
+            const newMatchesRef = collection(firestore, 'tournaments', tournamentId, 'matches');
+
+            for (let i = 0; i < shuffledWinners.length; i += 2) {
+                const player1 = shuffledWinners[i];
+                const player2 = shuffledWinners[i + 1];
+
+                if(player1 && player2) {
+                    const newMatchRef = doc(newMatchesRef);
+                    batch.set(newMatchRef, {
+                        tournamentId,
+                        round: nextRound,
+                        player1Id: player1.id,
+                        player2Id: player2.id,
+                        player1Name: player1.name,
+                        player2Name: player2.name,
+                        status: 'pending',
+                    });
+                }
+            }
+        }
+    }
+
+    await batch.commit();
     return { success: true };
+
   } catch (error) {
     console.error("Update score error:", error);
-    return { error: 'Failed to update score.' };
+    return { error: 'Failed to update score and advance winner.' };
   }
 }

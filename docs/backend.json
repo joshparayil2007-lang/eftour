@@ -23,7 +23,9 @@
         "numberOfPlayers": { "type": "number", "description": "The total number of players in the tournament." },
         "adminUserId": { "type": "string", "description": "The Firebase Auth UID of the user who created the tournament." },
         "createdAt": { "type": "object", "description": "Timestamp when the tournament was created." },
-        "status": { "type": "string", "enum": ["draft", "active", "completed"], "description": "The current status of the tournament." }
+        "status": { "type": "string", "enum": ["draft", "active", "completed"], "description": "The current status of the tournament." },
+        "winnerId": { "type": "string", "description": "The ID of the winning player." },
+        "winnerName": { "type": "string", "description": "The name of the winning player." }
       },
       "required": ["name", "type", "numberOfPlayers", "adminUserId", "createdAt", "status"]
     },
