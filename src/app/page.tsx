@@ -31,14 +31,11 @@ export default function Home() {
             The ultimate platform for managing your tournaments.
             Create, compete, and conquer.
           </p>
-          <div className="mt-8 flex flex-col sm:flex-row gap-4">
+          <div className="mt-8 flex justify-center">
             <Button asChild size="lg" className="font-semibold">
               <Link href="/dashboard">
                 Get Started <ArrowRight className="ml-2 h-5 w-5" />
               </Link>
-            </Button>
-            <Button asChild size="lg" variant="outline" className="font-semibold border-2 border-primary/50 hover:bg-primary/10">
-              <Link href="/login">Log In</Link>
             </Button>
           </div>
         </div>
