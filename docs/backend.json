@@ -41,10 +41,11 @@
         "wins": { "type": "number", "description": "Number of matches won by the player." },
         "draws": { "type": "number", "description": "Number of matches drawn by the player." },
         "losses": { "type": "number", "description": "Number of matches lost by the player." },
-        "goalsScored": { "type": "number", "description": "Total goals scored by the player." },
+        "goalsScored": { "type": "number", "description": "Total goals scored by the player (Goals For)." },
+        "goalsAgainst": { "type": "number", "description": "Total goals conceded by the player (Goals Against)." },
         "points": { "type": "number", "description": "Total points accumulated by the player in a league." }
       },
-      "required": ["name", "tournamentId", "adminUserId", "gamesPlayed", "wins", "draws", "losses", "goalsScored", "points"]
+      "required": ["name", "tournamentId", "adminUserId", "gamesPlayed", "wins", "draws", "losses", "goalsScored", "goalsAgainst", "points"]
     },
     "Match": {
       "title": "Match",

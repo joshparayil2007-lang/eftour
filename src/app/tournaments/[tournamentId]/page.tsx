@@ -59,6 +59,7 @@ type Player = {
     draws?: number;
     losses?: number;
     goalsScored?: number;
+    goalsAgainst?: number;
     points?: number;
 };
 
@@ -75,7 +76,7 @@ type Match = {
     winnerId?: string;
 }
 
-function getRoundName(numPlayers: number) {
+function getRoundName(numPlayers: number, roundNum: number) {
     if (numPlayers <= 2) return "Final";
     if (numPlayers <= 4) return "Semi-finals";
     if (numPlayers <= 8) return "Quarter-finals";
@@ -213,7 +214,17 @@ function GoldenBootCard({ players }: { players: Player[] }) {
 }
 
 function PointsTable({ players }: { players: Player[] }) {
-    const sortedPlayers = [...players].sort((a, b) => (b.points || 0) - (a.points || 0) || ((b.goalsScored || 0) - (a.goalsScored || 0)));
+    const sortedPlayers = [...players].sort((a, b) => {
+        const pointsDiff = (b.points || 0) - (a.points || 0);
+        if (pointsDiff !== 0) return pointsDiff;
+
+        const aGoalDiff = (a.goalsScored || 0) - (a.goalsAgainst || 0);
+        const bGoalDiff = (b.goalsScored || 0) - (b.goalsAgainst || 0);
+        const goalDiff = bGoalDiff - aGoalDiff;
+        if (goalDiff !== 0) return goalDiff;
+
+        return (b.goalsScored || 0) - (a.goalsScored || 0);
+    });
 
     return (
         <Card>
@@ -224,29 +235,35 @@ function PointsTable({ players }: { players: Player[] }) {
                 <Table>
                     <TableHeader>
                         <TableRow>
-                            <TableHead className="w-[50px] text-center">Pos</TableHead>
+                            <TableHead className="w-[40px] text-center">Pos</TableHead>
                             <TableHead>Player</TableHead>
-                            <TableHead className="text-center">P</TableHead>
+                            <TableHead className="text-center">MP</TableHead>
                             <TableHead className="text-center">W</TableHead>
                             <TableHead className="text-center">D</TableHead>
                             <TableHead className="text-center">L</TableHead>
-                            <TableHead className="text-center">G</TableHead>
+                            <TableHead className="text-center">GF</TableHead>
+                            <TableHead className="text-center">GA</TableHead>
+                            <TableHead className="text-center">GD</TableHead>
                             <TableHead className="text-center">Pts</TableHead>
                         </TableRow>
                     </TableHeader>
                     <TableBody>
-                        {sortedPlayers.map((player, index) => (
+                        {sortedPlayers.map((player, index) => {
+                            const goalDifference = (player.goalsScored || 0) - (player.goalsAgainst || 0);
+                            return (
                             <TableRow key={player.id}>
-                                <TableCell className="text-center">{index + 1}</TableCell>
+                                <TableCell className="text-center font-medium">{index + 1}</TableCell>
                                 <TableCell className="font-medium">{player.name}</TableCell>
                                 <TableCell className="text-center">{player.gamesPlayed || 0}</TableCell>
                                 <TableCell className="text-center">{player.wins || 0}</TableCell>
                                 <TableCell className="text-center">{player.draws || 0}</TableCell>
                                 <TableCell className="text-center">{player.losses || 0}</TableCell>
                                 <TableCell className="text-center">{player.goalsScored || 0}</TableCell>
+                                <TableCell className="text-center">{player.goalsAgainst || 0}</TableCell>
+                                <TableCell className="text-center">{goalDifference}</TableCell>
                                 <TableCell className="text-center font-bold">{player.points || 0}</TableCell>
                             </TableRow>
-                        ))}
+                        )})}
                     </TableBody>
                 </Table>
             </CardContent>
@@ -515,7 +532,7 @@ export default function TournamentPage() {
                                                     return (
                                                         <AccordionItem value={`round-${roundNum}`} key={roundNum}>
                                                             <AccordionTrigger className="text-lg font-semibold">
-                                                                {getRoundName(numPlayers)}
+                                                                {getRoundName(numPlayers, parseInt(roundNum))}
                                                             </AccordionTrigger>
                                                             <AccordionContent>
                                                                 <div className="space-y-4 pt-2">

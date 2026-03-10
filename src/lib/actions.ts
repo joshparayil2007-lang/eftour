@@ -61,6 +61,7 @@ export async function addPlayer(values: z.infer<typeof AddPlayerSchema>) {
             draws: 0,
             losses: 0,
             goalsScored: 0,
+            goalsAgainst: 0,
             points: 0,
         });
         return { success: true };
@@ -94,23 +95,33 @@ export async function generateFixtures(tournamentId: string) {
         const matchesRef = collection(firestore, 'tournaments', tournamentId, 'matches');
 
         if (tournament.type === 'knockout') {
-            const shuffledPlayers = players.sort(() => 0.5 - Math.random());
-            for (let i = 0; i < shuffledPlayers.length; i += 2) {
-                const player1 = shuffledPlayers[i];
-                const player2 = shuffledPlayers[i + 1];
+            let currentPlayers = [...players];
+            let round = 1;
 
-                if(player1 && player2) {
-                    const newMatchRef = doc(matchesRef);
-                    batch.set(newMatchRef, {
-                        tournamentId,
-                        round: 1,
-                        player1Id: player1.id,
-                        player2Id: player2.id,
-                        player1Name: player1.name,
-                        player2Name: player2.name,
-                        status: 'pending',
-                    });
+            while (currentPlayers.length > 1) {
+                const shuffledPlayers = currentPlayers.sort(() => 0.5 - Math.random());
+                const nextRoundPlayers = [];
+
+                for (let i = 0; i < shuffledPlayers.length; i += 2) {
+                    const player1 = shuffledPlayers[i];
+                    const player2 = shuffledPlayers[i + 1];
+
+                    if (player1 && player2) {
+                        const newMatchRef = doc(matchesRef);
+                        batch.set(newMatchRef, {
+                            tournamentId,
+                            round: round,
+                            player1Id: player1.id,
+                            player2Id: player2.id,
+                            player1Name: player1.name,
+                            player2Name: player2.name,
+                            status: 'pending',
+                        });
+                    }
                 }
+                // This logic is for advancing rounds, which happens after scores are entered.
+                // For initial generation, we only create the first round.
+                break; 
             }
         } else if (tournament.type === 'league') {
              let originalPlayers: ({id: string, name: string})[] = [...players];
@@ -120,63 +131,42 @@ export async function generateFixtures(tournamentId: string) {
 
             const playerCount = originalPlayers.length;
             const numRounds = playerCount - 1;
+            const half = playerCount / 2;
+            
+            const playerIndexes = originalPlayers.map((_, i) => i);
+            const rounds = [];
 
-            // --- Generate Fixtures for Leg 1 ---
-            let rotatingPlayers = [...originalPlayers];
             for (let round = 0; round < numRounds; round++) {
-                const matchday = round + 1;
-                for (let i = 0; i < playerCount / 2; i++) {
-                    const player1 = rotatingPlayers[i];
-                    const player2 = rotatingPlayers[playerCount - 1 - i];
-
-                    if (player1.id !== 'bye' && player2.id !== 'bye') {
-                        const newMatchRef = doc(matchesRef);
-                        batch.set(newMatchRef, {
-                            tournamentId,
-                            round: matchday,
-                            player1Id: player1.id,
-                            player2Id: player2.id,
-                            player1Name: player1.name,
-                            player2Name: player2.name,
-                            status: 'pending',
-                        });
+                const matches = [];
+                for (let i = 0; i < half; i++) {
+                    const player1 = originalPlayers[playerIndexes[i]];
+                    const player2 = originalPlayers[playerIndexes[playerCount - 1 - i]];
+                     if (player1.id !== 'bye' && player2.id !== 'bye') {
+                        matches.push({ player1, player2 });
                     }
                 }
-                // Rotate players for the next round, keeping the first player fixed.
-                const last = rotatingPlayers.pop();
-                if (last) {
-                    rotatingPlayers.splice(1, 0, last);
-                }
+                rounds.push(matches);
+
+                // Rotate player indexes
+                const last = playerIndexes.pop()!;
+                playerIndexes.splice(1, 0, last);
             }
             
-            // --- Generate Fixtures for Leg 2 (reverse) ---
-            rotatingPlayers = [...originalPlayers];
-            for (let round = 0; round < numRounds; round++) {
-                const matchday = round + 1 + numRounds; // Continue matchday numbering
-                for (let i = 0; i < playerCount / 2; i++) {
-                    const player1 = rotatingPlayers[i];
-                    const player2 = rotatingPlayers[playerCount - 1 - i];
-
-                    if (player1.id !== 'bye' && player2.id !== 'bye') {
-                        const newMatchRef = doc(matchesRef);
-                        // Swap players for the return fixture
-                        batch.set(newMatchRef, {
-                            tournamentId,
-                            round: matchday,
-                            player1Id: player2.id, // Swapped
-                            player2Id: player1.id, // Swapped
-                            player1Name: player2.name, // Swapped
-                            player2Name: player1.name, // Swapped
-                            status: 'pending',
-                        });
-                    }
-                }
-                 // Rotate players for the next round, keeping the first player fixed.
-                const last = rotatingPlayers.pop();
-                if (last) {
-                    rotatingPlayers.splice(1, 0, last);
-                }
-            }
+            rounds.forEach((roundMatches, index) => {
+                const matchday = index + 1;
+                roundMatches.forEach(match => {
+                    const newMatchRef = doc(matchesRef);
+                    batch.set(newMatchRef, {
+                        tournamentId,
+                        round: matchday,
+                        player1Id: match.player1.id,
+                        player2Id: match.player2.id,
+                        player1Name: match.player1.name,
+                        player2Name: match.player2.name,
+                        status: 'pending',
+                    });
+                });
+            });
         }
         
         batch.update(tournamentRef, { status: 'active' });
@@ -246,8 +236,14 @@ export async function updateMatchScore(values: z.infer<typeof UpdateScoreSchema>
         const p1Data = p1Snap.data();
         const p2Data = p2Snap.data();
         
-        const p1Update: any = { goalsScored: (p1Data.goalsScored || 0) + player1Score };
-        const p2Update: any = { goalsScored: (p2Data.goalsScored || 0) + player2Score };
+        const p1Update: any = { 
+            goalsScored: (p1Data.goalsScored || 0) + player1Score,
+            goalsAgainst: (p1Data.goalsAgainst || 0) + player2Score,
+        };
+        const p2Update: any = { 
+            goalsScored: (p2Data.goalsScored || 0) + player2Score,
+            goalsAgainst: (p2Data.goalsAgainst || 0) + player1Score,
+        };
 
         if (tournament.type === 'league') {
             p1Update.gamesPlayed = (p1Data.gamesPlayed || 0) + 1;
@@ -282,8 +278,12 @@ export async function updateMatchScore(values: z.infer<typeof UpdateScoreSchema>
             const roundWinners = [];
 
             for (const d of roundMatchesSnap.docs) {
-                const m = d.id === matchId ? { status: 'completed', winnerId, ...matchData } : d.data();
-                if (m.status !== 'completed') {
+                // Use the just-updated match data for the current match
+                const m = d.id === matchId 
+                    ? { ...matchData, status: 'completed', winnerId, player1Score, player2Score }
+                    : d.data();
+
+                if (m.status !== 'completed' || !m.winnerId) {
                     allRoundMatchesCompleted = false;
                     break;
                 }
