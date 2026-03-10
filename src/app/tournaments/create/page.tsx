@@ -174,7 +174,13 @@ export default function CreateTournamentPage() {
                     <FormItem>
                       <FormLabel>Number of Players</FormLabel>
                       <FormControl>
-                        <Input type="number" placeholder="e.g., 10" {...field} min="2" />
+                        <Input
+                          type="number"
+                          placeholder="e.g., 10"
+                          {...field}
+                          value={field.value ?? ''}
+                          min="2"
+                        />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
