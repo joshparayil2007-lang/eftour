@@ -150,7 +150,7 @@ export async function generateFixtures(tournamentId: string) {
             }
             
             // --- Generate Fixtures for Leg 2 (reverse) ---
-            rotatingPlayers = [...originalPlayers]; // Reset for second leg rotation
+            rotatingPlayers = [...originalPlayers];
             for (let round = 0; round < numRounds; round++) {
                 const matchday = round + 1 + numRounds; // Continue matchday numbering
                 for (let i = 0; i < playerCount / 2; i++) {
