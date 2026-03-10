@@ -1,9 +1,7 @@
-'use server';
 
 import { z } from 'zod';
 import { getFirestore, addDoc, collection, serverTimestamp, getDocs, doc, writeBatch, updateDoc } from 'firebase/firestore';
 import { initializeFirebase } from '@/firebase'; 
-import { revalidatePath } from 'next/cache';
 
 
 const CreateTournamentSchema = z.object({
@@ -31,7 +29,6 @@ export async function createTournament(values: z.infer<typeof CreateTournamentSc
       status: 'draft',
       createdAt: serverTimestamp(),
     });
-    revalidatePath('/dashboard');
     return { success: true, tournamentId: docRef.id };
   } catch (error) {
     return { error: 'Failed to create tournament.' };
@@ -59,7 +56,6 @@ export async function addPlayer(values: z.infer<typeof AddPlayerSchema>) {
             tournamentId,
             adminUserId,
         });
-        revalidatePath(`/tournaments/${tournamentId}`);
         return { success: true };
     } catch (error) {
         return { error: 'Failed to add player.' };
@@ -108,7 +104,6 @@ export async function generateFixtures(tournamentId: string) {
 
         await batch.commit();
 
-        revalidatePath(`/tournaments/${tournamentId}`);
         return { success: true };
     } catch (error) {
         console.error("Fixture generation error:", error);
