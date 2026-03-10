@@ -36,9 +36,15 @@
       "properties": {
         "name": { "type": "string", "description": "The name of the player." },
         "tournamentId": { "type": "string", "description": "The ID of the tournament this player belongs to." },
-        "adminUserId": { "type": "string", "description": "The Firebase Auth UID of the user who created the tournament." }
+        "adminUserId": { "type": "string", "description": "The Firebase Auth UID of the user who created the tournament." },
+        "gamesPlayed": { "type": "number", "description": "Number of matches played by the player." },
+        "wins": { "type": "number", "description": "Number of matches won by the player." },
+        "draws": { "type": "number", "description": "Number of matches drawn by the player." },
+        "losses": { "type": "number", "description": "Number of matches lost by the player." },
+        "goalsScored": { "type": "number", "description": "Total goals scored by the player." },
+        "points": { "type": "number", "description": "Total points accumulated by the player in a league." }
       },
-      "required": ["name", "tournamentId", "adminUserId"]
+      "required": ["name", "tournamentId", "adminUserId", "gamesPlayed", "wins", "draws", "losses", "goalsScored", "points"]
     },
     "Match": {
       "title": "Match",

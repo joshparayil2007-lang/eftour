@@ -10,10 +10,19 @@ import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
 import { addPlayer, generateFixtures, updateMatchScore } from '@/lib/actions';
 import { Badge } from '@/components/ui/badge';
-import { Users, Swords, Trophy } from 'lucide-react';
+import { Users, Swords, Trophy, Flame } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+
 
 type Tournament = {
     name: string;
@@ -28,6 +37,12 @@ type Tournament = {
 type Player = {
     id: string;
     name: string;
+    gamesPlayed?: number;
+    wins?: number;
+    draws?: number;
+    losses?: number;
+    goalsScored?: number;
+    points?: number;
 };
 
 type Match = {
@@ -85,7 +100,7 @@ function TournamentLoadingSkeleton() {
     )
 }
 
-function MatchScoreForm({ match, tournamentId, disabled }: { match: Match, tournamentId: string, disabled: boolean }) {
+function MatchScoreForm({ match, tournamentId, tournamentType, disabled }: { match: Match, tournamentId: string, tournamentType: 'knockout' | 'league', disabled: boolean }) {
     const { toast } = useToast();
     const [isPending, startTransition] = useTransition();
     const [p1Score, setP1Score] = useState('');
@@ -101,7 +116,7 @@ function MatchScoreForm({ match, tournamentId, disabled }: { match: Match, tourn
             return;
         }
 
-        if (player1Score === player2Score) {
+        if (tournamentType === 'knockout' && player1Score === player2Score) {
             toast({ variant: 'destructive', title: 'No draws allowed', description: 'Please enter a winning score for knockout matches.' });
             return;
         }
@@ -149,6 +164,79 @@ function MatchScoreForm({ match, tournamentId, disabled }: { match: Match, tourn
     );
 }
 
+function GoldenBootCard({ players }: { players: Player[] }) {
+    const topScorers = [...players]
+        .sort((a, b) => (b.goalsScored || 0) - (a.goalsScored || 0))
+        .filter(p => (p.goalsScored || 0) > 0)
+        .slice(0, 5);
+
+    return (
+        <Card>
+            <CardHeader>
+                <CardTitle className="flex items-center gap-2"><Flame /> Golden Boot</CardTitle>
+                <CardDescription>Top scorers in the tournament.</CardDescription>
+            </CardHeader>
+            <CardContent>
+                {topScorers.length > 0 ? (
+                    <div className="space-y-4">
+                        {topScorers.map((player, index) => (
+                            <div key={player.id} className="flex items-center justify-between">
+                                <div className="flex items-center gap-3">
+                                    <span className="font-bold text-muted-foreground w-6 text-center">{index + 1}</span>
+                                    <p>{player.name}</p>
+                                </div>
+                                <p className="font-bold">{player.goalsScored} goals</p>
+                            </div>
+                        ))}
+                    </div>
+                ) : <p className="text-sm text-muted-foreground text-center py-4">No goals scored yet.</p>}
+            </CardContent>
+        </Card>
+    );
+}
+
+function PointsTable({ players }: { players: Player[] }) {
+    const sortedPlayers = [...players].sort((a, b) => (b.points || 0) - (a.points || 0) || ((b.goalsScored || 0) - (a.goalsScored || 0)));
+
+    return (
+        <Card>
+            <CardHeader>
+                <CardTitle>League Table</CardTitle>
+            </CardHeader>
+            <CardContent>
+                <Table>
+                    <TableHeader>
+                        <TableRow>
+                            <TableHead className="w-[50px] text-center">Pos</TableHead>
+                            <TableHead>Player</TableHead>
+                            <TableHead className="text-center">P</TableHead>
+                            <TableHead className="text-center">W</TableHead>
+                            <TableHead className="text-center">D</TableHead>
+                            <TableHead className="text-center">L</TableHead>
+                            <TableHead className="text-center">G</TableHead>
+                            <TableHead className="text-center">Pts</TableHead>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        {sortedPlayers.map((player, index) => (
+                            <TableRow key={player.id}>
+                                <TableCell className="text-center">{index + 1}</TableCell>
+                                <TableCell className="font-medium">{player.name}</TableCell>
+                                <TableCell className="text-center">{player.gamesPlayed || 0}</TableCell>
+                                <TableCell className="text-center">{player.wins || 0}</TableCell>
+                                <TableCell className="text-center">{player.draws || 0}</TableCell>
+                                <TableCell className="text-center">{player.losses || 0}</TableCell>
+                                <TableCell className="text-center">{player.goalsScored || 0}</TableCell>
+                                <TableCell className="text-center font-bold">{player.points || 0}</TableCell>
+                            </TableRow>
+                        ))}
+                    </TableBody>
+                </Table>
+            </CardContent>
+        </Card>
+    )
+}
+
 export default function TournamentPage() {
     const params = useParams();
     const tournamentId = params.tournamentId as string;
@@ -177,7 +265,7 @@ export default function TournamentPage() {
     const { data: matches, isLoading: isLoadingMatches } = useCollection<Match>(matchesQuery);
 
     const rounds = useMemo(() => {
-        if (!matches) return {};
+        if (!matches || tournament?.type !== 'knockout') return {};
         const groupedByRound = matches.reduce((acc, match) => {
             const round = match.round;
             if (!acc[round]) {
@@ -195,7 +283,7 @@ export default function TournamentPage() {
                 return acc;
             }, {} as Record<number, Match[]>);
 
-    }, [matches]);
+    }, [matches, tournament?.type]);
 
     const handleAddPlayer = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -221,7 +309,7 @@ export default function TournamentPage() {
         startTransition(async () => {
             const result = await generateFixtures(tournamentId);
             if (result.success) {
-                toast({ title: 'Fixtures Generated!', description: 'The first round of matches is ready.' });
+                toast({ title: 'Fixtures Generated!', description: 'The matches are ready.' });
             } else {
                 toast({ variant: 'destructive', title: 'Error', description: result.error });
             }
@@ -242,6 +330,35 @@ export default function TournamentPage() {
     const canAddPlayers = tournament.status === 'draft' && players && players.length < tournament.numberOfPlayers && isTournamentAdmin;
     const canGenerateFixtures = tournament.status === 'draft' && players && players.length === tournament.numberOfPlayers && isTournamentAdmin;
 
+    const renderMatch = (match: Match) => (
+        <div key={match.id} className="p-4 border rounded-lg">
+            <div className="flex items-center justify-center space-x-4 text-center">
+                <span className={cn(
+                    "font-medium flex-1 text-right truncate",
+                    match.winnerId && match.winnerId === match.player1Id && "font-bold text-primary"
+                )}>{match.player1Name}</span>
+
+                {match.status === 'completed' && typeof match.player1Score === 'number' && typeof match.player2Score === 'number' ? (
+                    <span className="font-bold text-lg">{match.player1Score} - {match.player2Score}</span>
+                ) : (
+                    <span className="text-muted-foreground">vs</span>
+                )}
+                
+                <span className={cn(
+                    "font-medium flex-1 text-left truncate",
+                    match.winnerId && match.winnerId === match.player2Id && "font-bold text-primary"
+                )}>{match.player2Name}</span>
+            </div>
+            <div className="text-center mt-2">
+                {match.status === 'pending' && isTournamentAdmin ? (
+                    <MatchScoreForm match={match} tournamentId={tournamentId} tournamentType={tournament.type} disabled={isPending} />
+                ) : (
+                        <Badge variant={match.status === 'completed' ? 'default' : 'secondary'}>{match.status}</Badge>
+                )}
+            </div>
+        </div>
+    );
+
     return (
         <div className="container py-12">
             <header className="mb-8">
@@ -259,129 +376,120 @@ export default function TournamentPage() {
                 </div>
             </header>
 
-            {tournament.status === 'completed' && tournament.winnerName ? (
-                 <Card className="my-8 text-center bg-card border-yellow-500 border-2 shadow-lg">
+            {tournament.status === 'draft' && (
+                <Card>
                     <CardHeader>
-                        <div className="flex justify-center">
-                            <Trophy className="h-16 w-16 text-yellow-500 animate-pulse" />
-                        </div>
-                        <CardTitle className="text-4xl font-bold font-headline mt-4">Tournament Champion!</CardTitle>
+                        <CardTitle className="flex items-center gap-2"><Users /> Players</CardTitle>
+                        <CardDescription>
+                            Add {tournament.numberOfPlayers} players to begin.
+                        </CardDescription>
                     </CardHeader>
                     <CardContent>
-                        <p className="text-3xl font-bold text-primary">{tournament.winnerName}</p>
-                        <p className="text-muted-foreground mt-2">Congratulations on your victory!</p>
+                        {canAddPlayers && (
+                            <form onSubmit={handleAddPlayer} className="flex gap-2 mb-4">
+                                <Input
+                                    placeholder="Enter player name"
+                                    value={newPlayerName}
+                                    onChange={(e) => setNewPlayerName(e.target.value)}
+                                    disabled={isPending}
+                                />
+                                <Button type="submit" disabled={isPending || !newPlayerName.trim()}>
+                                    {isPending ? 'Adding...' : 'Add'}
+                                </Button>
+                            </form>
+                        )}
+
+                        {canGenerateFixtures && (
+                            <div className="p-4 border-2 border-dashed rounded-lg text-center">
+                                <p className="text-sm text-muted-foreground mb-4">All player slots are filled. You can now generate the fixtures.</p>
+                                <Button onClick={handleGenerateFixtures} disabled={isPending}>
+                                    {isPending ? 'Generating...' : 'Generate Fixtures'}
+                                </Button>
+                            </div>
+                        )}
+
+                        {players && players.length > 0 && (
+                            <div className="space-y-2 mt-4">
+                                {players.map((player, index) => (
+                                    <div key={player.id} className="flex items-center justify-between p-2 rounded-md bg-muted/50">
+                                        <div className="flex items-center gap-3">
+                                            <span className="text-sm font-bold text-muted-foreground">{index + 1}</span>
+                                            <p>{player.name}</p>
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        )}
                     </CardContent>
                 </Card>
-            ) : (
-                <div className="grid gap-8 md:grid-cols-2">
-                    <div>
-                        <Card>
-                            <CardHeader>
-                                <CardTitle className="flex items-center gap-2"><Users /> Players</CardTitle>
-                                <CardDescription>
-                                    {tournament.status === 'draft' ? `Add ${tournament.numberOfPlayers} players to begin.` : `All ${tournament.numberOfPlayers} players have joined.`}
-                                </CardDescription>
-                            </CardHeader>
-                            <CardContent>
-                                {canAddPlayers && (
-                                    <form onSubmit={handleAddPlayer} className="flex gap-2 mb-4">
-                                        <Input
-                                            placeholder="Enter player name"
-                                            value={newPlayerName}
-                                            onChange={(e) => setNewPlayerName(e.target.value)}
-                                            disabled={isPending}
-                                        />
-                                        <Button type="submit" disabled={isPending || !newPlayerName.trim()}>
-                                            {isPending ? 'Adding...' : 'Add'}
-                                        </Button>
-                                    </form>
-                                )}
+            )}
 
-                                {canGenerateFixtures && (
-                                    <div className="p-4 border-2 border-dashed rounded-lg text-center">
-                                        <p className="text-sm text-muted-foreground mb-4">All player slots are filled. You can now generate the fixtures.</p>
-                                        <Button onClick={handleGenerateFixtures} disabled={isPending}>
-                                            {isPending ? 'Generating...' : 'Generate Fixtures'}
-                                        </Button>
+            {tournament.status !== 'draft' && (
+                 <div className="grid gap-8 md:grid-cols-3">
+                    <div className="md:col-span-2 space-y-8">
+                        {tournament.type === 'knockout' ? (
+                             <Card>
+                                <CardHeader>
+                                    <CardTitle className="flex items-center gap-2"><Swords /> Fixtures</CardTitle>
+                                    <CardDescription>Matches are organised by round.</CardDescription>
+                                </CardHeader>
+                                <CardContent>
+                                    {matches && matches.length > 0 ? (
+                                        <Accordion type="single" collapsible className="w-full" defaultValue={`round-${Object.keys(rounds).pop()}`}>
+                                            {Object.entries(rounds).map(([roundNum, roundMatches]) => {
+                                                const numPlayers = roundMatches.length * 2;
+                                                return (
+                                                    <AccordionItem value={`round-${roundNum}`} key={roundNum}>
+                                                        <AccordionTrigger className="text-lg font-semibold">
+                                                            {getRoundName(numPlayers)}
+                                                        </AccordionTrigger>
+                                                        <AccordionContent>
+                                                            <div className="space-y-4 pt-2">
+                                                                {roundMatches.map(renderMatch)}
+                                                            </div>
+                                                        </AccordionContent>
+                                                    </AccordionItem>
+                                                )
+                                            })}
+                                        </Accordion>
+                                     ) : <p className="text-sm text-muted-foreground text-center py-8">No matches found.</p>}
+                                </CardContent>
+                            </Card>
+                        ) : (
+                             <>
+                                <PointsTable players={players || []} />
+                                <Card>
+                                    <CardHeader>
+                                        <CardTitle className="flex items-center gap-2"><Swords /> All Matches</CardTitle>
+                                    </CardHeader>
+                                    <CardContent className="space-y-4">
+                                        {matches && matches.length > 0
+                                            ? matches.map(renderMatch)
+                                            : <p className="text-sm text-muted-foreground text-center py-8">No matches found.</p>
+                                        }
+                                    </CardContent>
+                                </Card>
+                             </>
+                        )}
+                        {tournament.status === 'completed' && tournament.winnerName && (
+                            <Card className="my-8 text-center bg-card border-yellow-500 border-2 shadow-lg">
+                                <CardHeader>
+                                    <div className="flex justify-center">
+                                        <Trophy className="h-16 w-16 text-yellow-500 animate-pulse" />
                                     </div>
-                                )}
-
-                                {players && players.length > 0 && (
-                                    <div className="space-y-2 mt-4">
-                                        {players.map((player, index) => (
-                                            <div key={player.id} className="flex items-center justify-between p-2 rounded-md bg-muted/50">
-                                                <div className="flex items-center gap-3">
-                                                    <span className="text-sm font-bold text-muted-foreground">{index + 1}</span>
-                                                    <p>{player.name}</p>
-                                                </div>
-                                            </div>
-                                        ))}
-                                    </div>
-                                )}
-                            </CardContent>
-                        </Card>
+                                    <CardTitle className="text-4xl font-bold font-headline mt-4">Tournament Champion!</CardTitle>
+                                </CardHeader>
+                                <CardContent>
+                                    <p className="text-3xl font-bold text-primary">{tournament.winnerName}</p>
+                                    <p className="text-muted-foreground mt-2">Congratulations on your victory!</p>
+                                </CardContent>
+                            </Card>
+                        )}
                     </div>
-                    <div>
-                         <Card>
-                            <CardHeader>
-                                <CardTitle className="flex items-center gap-2"><Swords /> Fixtures</CardTitle>
-                                 <CardDescription>
-                                    {tournament.status === 'draft' ? 'Fixtures will appear here once generated.' : 'Matches are organised by round.'}
-                                </CardDescription>
-                            </CardHeader>
-                            <CardContent>
-                                {tournament.status !== 'draft' && matches && matches.length > 0 ? (
-                                     <Accordion type="single" collapsible className="w-full" defaultValue={`round-${Object.keys(rounds).pop()}`}>
-                                        {Object.entries(rounds).map(([roundNum, roundMatches]) => {
-                                            const numPlayers = roundMatches.length * 2;
-                                            return (
-                                                <AccordionItem value={`round-${roundNum}`} key={roundNum}>
-                                                    <AccordionTrigger className="text-lg font-semibold">
-                                                        {getRoundName(numPlayers)}
-                                                    </AccordionTrigger>
-                                                    <AccordionContent>
-                                                        <div className="space-y-4 pt-2">
-                                                            {roundMatches.map(match => (
-                                                                <div key={match.id} className="p-4 border rounded-lg">
-                                                                    <div className="flex items-center justify-center space-x-4 text-center">
-                                                                        <span className={cn(
-                                                                            "font-medium flex-1 text-right truncate",
-                                                                            match.winnerId && match.winnerId === match.player1Id && "font-bold text-primary"
-                                                                        )}>{match.player1Name}</span>
-            
-                                                                        {match.status === 'completed' && typeof match.player1Score === 'number' && typeof match.player2Score === 'number' ? (
-                                                                            <span className="font-bold text-lg">{match.player1Score} - {match.player2Score}</span>
-                                                                        ) : (
-                                                                            <span className="text-muted-foreground">vs</span>
-                                                                        )}
-                                                                        
-                                                                        <span className={cn(
-                                                                            "font-medium flex-1 text-left truncate",
-                                                                            match.winnerId && match.winnerId === match.player2Id && "font-bold text-primary"
-                                                                        )}>{match.player2Name}</span>
-                                                                    </div>
-                                                                    <div className="text-center mt-2">
-                                                                        {match.status === 'pending' && isTournamentAdmin ? (
-                                                                            <MatchScoreForm match={match} tournamentId={tournamentId} disabled={isPending} />
-                                                                        ) : (
-                                                                             <Badge variant={match.status === 'completed' ? 'default' : 'secondary'}>{match.status}</Badge>
-                                                                        )}
-                                                                    </div>
-                                                                </div>
-                                                            ))}
-                                                        </div>
-                                                    </AccordionContent>
-                                                </AccordionItem>
-                                            )
-                                        })}
-                                    </Accordion>
-                                ) : (
-                                     tournament.status !== 'draft' && <p className="text-sm text-muted-foreground text-center py-8">No matches found for this tournament.</p>
-                                )}
-                            </CardContent>
-                        </Card>
+                    <div className="md:col-span-1">
+                        <GoldenBootCard players={players || []} />
                     </div>
-                </div>
+                 </div>
             )}
         </div>
     );
