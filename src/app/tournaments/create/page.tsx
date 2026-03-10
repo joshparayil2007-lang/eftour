@@ -91,9 +91,9 @@ export default function CreateTournamentPage() {
     <div className="container py-12">
        <div className="mb-8">
         <Button asChild variant="ghost">
-          <Link href="/dashboard">
+          <Link href="/tournaments">
             <ArrowLeft className="mr-2 h-4 w-4" />
-            Back to Dashboard
+            Back to Tournaments
           </Link>
         </Button>
       </div>

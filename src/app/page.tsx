@@ -33,7 +33,7 @@ export default function Home() {
           </p>
           <div className="mt-8 flex justify-center">
             <Button asChild size="lg" className="font-semibold">
-              <Link href="/dashboard">
+              <Link href="/tournaments">
                 Get Started <ArrowRight className="ml-2 h-5 w-5" />
               </Link>
             </Button>

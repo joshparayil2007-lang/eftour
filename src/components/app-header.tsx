@@ -11,7 +11,7 @@ import { signOut } from "firebase/auth";
 import { Avatar, AvatarFallback, AvatarImage } from "./ui/avatar";
 
 const navLinks = [
-  { href: "/dashboard", label: "Dashboard" },
+  { href: "/tournaments", label: "My Tournaments" },
 ];
 
 export function AppHeader() {

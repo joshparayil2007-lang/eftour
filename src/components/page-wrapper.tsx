@@ -15,20 +15,20 @@ export function PageWrapper({ children }: { children: React.ReactNode }) {
   const { user, isUserLoading } = useUser()
 
   const isAuthPage = authRoutes.includes(pathname);
-  const isProtectedRoute = !unprotectedRoutes.includes(pathname);
+  const isProtectedRoute = !unprotectedRoutes.includes(pathname) && pathname !== '/tournaments' && !pathname.startsWith('/tournaments/');
 
   useEffect(() => {
     if (!isUserLoading) {
       if (user && isAuthPage) {
-        router.replace('/dashboard')
+        router.replace('/tournaments')
       }
-      if (!user && isProtectedRoute) {
+      if (!user && (pathname.startsWith('/tournaments') || isProtectedRoute)) {
         router.replace('/login')
       }
     }
   }, [pathname, router, user, isUserLoading, isAuthPage, isProtectedRoute])
 
-  if (isUserLoading && isProtectedRoute) {
+  if (isUserLoading && (pathname.startsWith('/tournaments') || isProtectedRoute)) {
     return (
       <div className="flex flex-col min-h-screen">
         <AppHeader />
@@ -46,7 +46,7 @@ export function PageWrapper({ children }: { children: React.ReactNode }) {
     )
   }
 
-  if ((!user && isProtectedRoute)) {
+  if ((!user && (pathname.startsWith('/tournaments') || isProtectedRoute))) {
     return null;
   }
 

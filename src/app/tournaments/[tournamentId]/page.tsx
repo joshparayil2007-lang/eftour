@@ -33,6 +33,12 @@ import {
     AlertDialogTitle,
     AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from "@/components/ui/tabs";
 
 
 type Tournament = {
@@ -337,7 +343,7 @@ export default function TournamentPage() {
             const result = await deleteTournament(tournamentId, user.uid);
             if (result.success) {
                 toast({ title: 'Tournament Deleted', description: 'The tournament has been successfully deleted.' });
-                router.push('/dashboard');
+                router.push('/tournaments');
             } else {
                 toast({ variant: 'destructive', title: 'Error', description: result.error });
             }
@@ -481,40 +487,50 @@ export default function TournamentPage() {
             )}
 
             {tournament.status !== 'draft' && (
-                 <div className="grid gap-8 md:grid-cols-3">
-                    <div className="md:col-span-2 space-y-8">
-                        {tournament.type === 'knockout' ? (
-                             <Card>
-                                <CardHeader>
-                                    <CardTitle className="flex items-center gap-2"><Swords /> Fixtures</CardTitle>
-                                    <CardDescription>Matches are organised by round.</CardDescription>
-                                </CardHeader>
-                                <CardContent>
-                                    {matches && matches.length > 0 ? (
-                                        <Accordion type="single" collapsible className="w-full" defaultValue={`round-${Object.keys(rounds).pop()}`}>
-                                            {Object.entries(rounds).map(([roundNum, roundMatches]) => {
-                                                const numPlayers = roundMatches.length * 2;
-                                                return (
-                                                    <AccordionItem value={`round-${roundNum}`} key={roundNum}>
-                                                        <AccordionTrigger className="text-lg font-semibold">
-                                                            {getRoundName(numPlayers)}
-                                                        </AccordionTrigger>
-                                                        <AccordionContent>
-                                                            <div className="space-y-4 pt-2">
-                                                                {roundMatches.map(renderMatch)}
-                                                            </div>
-                                                        </AccordionContent>
-                                                    </AccordionItem>
-                                                )
-                                            })}
-                                        </Accordion>
-                                     ) : <p className="text-sm text-muted-foreground text-center py-8">No matches found.</p>}
-                                </CardContent>
-                            </Card>
-                        ) : (
-                             <>
-                                <PointsTable players={players || []} />
+                 <div className="space-y-8">
+                     <Tabs defaultValue={tournament.type === 'knockout' ? 'fixtures' : 'matches'} className="w-full">
+                        <TabsList className={cn("grid w-full", tournament.type === 'league' ? 'grid-cols-3' : 'grid-cols-2')}>
+                            {tournament.type === 'knockout' ? (
+                                <TabsTrigger value="fixtures">Fixtures</TabsTrigger>
+                            ) : (
+                                <TabsTrigger value="matches">Matches</TabsTrigger>
+                            )}
+                            {tournament.type === 'league' && (
+                                <TabsTrigger value="table">League Table</TabsTrigger>
+                            )}
+                            <TabsTrigger value="stats">Golden Boot</TabsTrigger>
+                        </TabsList>
+                        <TabsContent value={tournament.type === 'knockout' ? 'fixtures' : 'matches'} className="mt-6">
+                            {tournament.type === 'knockout' ? (
                                 <Card>
+                                    <CardHeader>
+                                        <CardTitle className="flex items-center gap-2"><Swords /> Fixtures</CardTitle>
+                                        <CardDescription>Matches are organised by round.</CardDescription>
+                                    </CardHeader>
+                                    <CardContent>
+                                        {matches && matches.length > 0 ? (
+                                            <Accordion type="single" collapsible className="w-full" defaultValue={`round-${Object.keys(rounds).pop()}`}>
+                                                {Object.entries(rounds).map(([roundNum, roundMatches]) => {
+                                                    const numPlayers = roundMatches.length * 2;
+                                                    return (
+                                                        <AccordionItem value={`round-${roundNum}`} key={roundNum}>
+                                                            <AccordionTrigger className="text-lg font-semibold">
+                                                                {getRoundName(numPlayers)}
+                                                            </AccordionTrigger>
+                                                            <AccordionContent>
+                                                                <div className="space-y-4 pt-2">
+                                                                    {roundMatches.map(renderMatch)}
+                                                                </div>
+                                                            </AccordionContent>
+                                                        </AccordionItem>
+                                                    )
+                                                })}
+                                            </Accordion>
+                                        ) : <p className="text-sm text-muted-foreground text-center py-8">No matches found.</p>}
+                                    </CardContent>
+                                </Card>
+                            ) : (
+                                 <Card>
                                     <CardHeader>
                                         <CardTitle className="flex items-center gap-2"><Swords /> All Matches</CardTitle>
                                     </CardHeader>
@@ -525,26 +541,32 @@ export default function TournamentPage() {
                                         }
                                     </CardContent>
                                 </Card>
-                             </>
+                            )}
+                        </TabsContent>
+                         {tournament.type === 'league' && (
+                            <TabsContent value="table" className="mt-6">
+                                <PointsTable players={players || []} />
+                            </TabsContent>
                         )}
-                        {tournament.status === 'completed' && tournament.winnerName && (
-                            <Card className="my-8 text-center bg-card border-yellow-500 border-2 shadow-lg">
-                                <CardHeader>
-                                    <div className="flex justify-center">
-                                        <Trophy className="h-16 w-16 text-yellow-500 animate-pulse" />
-                                    </div>
-                                    <CardTitle className="text-4xl font-bold font-headline mt-4">Tournament Champion!</CardTitle>
-                                </CardHeader>
-                                <CardContent>
-                                    <p className="text-3xl font-bold text-primary">{tournament.winnerName}</p>
-                                    <p className="text-muted-foreground mt-2">Congratulations on your victory!</p>
-                                </CardContent>
-                            </Card>
-                        )}
-                    </div>
-                    <div className="md:col-span-1">
-                        <GoldenBootCard players={players || []} />
-                    </div>
+                        <TabsContent value="stats" className="mt-6">
+                            <GoldenBootCard players={players || []} />
+                        </TabsContent>
+                     </Tabs>
+                    
+                    {tournament.status === 'completed' && tournament.winnerName && (
+                        <Card className="my-8 text-center bg-card border-yellow-500 border-2 shadow-lg">
+                            <CardHeader>
+                                <div className="flex justify-center">
+                                    <Trophy className="h-16 w-16 text-yellow-500 animate-pulse" />
+                                </div>
+                                <CardTitle className="text-4xl font-bold font-headline mt-4">Tournament Champion!</CardTitle>
+                            </CardHeader>
+                            <CardContent>
+                                <p className="text-3xl font-bold text-primary">{tournament.winnerName}</p>
+                                <p className="text-muted-foreground mt-2">Congratulations on your victory!</p>
+                            </CardContent>
+                        </Card>
+                    )}
                  </div>
             )}
         </div>
