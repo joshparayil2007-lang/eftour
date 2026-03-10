@@ -31,6 +31,8 @@ export function AppHeader() {
     return name.split(' ').map(n => n[0]).join('').toUpperCase();
   }
 
+  const showAuthButtons = pathname !== '/';
+
   return (
     <header className="sticky top-0 z-50 w-full border-b border-border/40 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
       <div className="container flex h-14 items-center">
@@ -67,6 +69,7 @@ export function AppHeader() {
                 </Button>
               </>
             ) : (
+              showAuthButtons && (
               <>
                 <Button asChild variant="ghost">
                   <Link href="/login">Log In</Link>
@@ -75,6 +78,7 @@ export function AppHeader() {
                   <Link href="/signup">Sign Up</Link>
                 </Button>
               </>
+              )
             )}
           </nav>
           <Sheet>
@@ -104,6 +108,7 @@ export function AppHeader() {
                     {user ? (
                       <Button onClick={handleLogout} variant="outline">Log Out</Button>
                     ) : (
+                      showAuthButtons && (
                       <>
                         <Button asChild variant="outline">
                           <Link href="/login">Log In</Link>
@@ -112,6 +117,7 @@ export function AppHeader() {
                           <Link href="/signup">Sign Up</Link>
                         </Button>
                       </>
+                      )
                     )}
                   </div>
                 </div>
