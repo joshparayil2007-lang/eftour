@@ -286,3 +286,34 @@ export async function updateMatchScore(values: z.infer<typeof UpdateScoreSchema>
     return { error: error.message || 'Failed to update score.' };
   }
 }
+
+export async function deleteTournament(tournamentId: string, adminUserId: string) {
+    const { firestore } = initializeFirebase();
+    try {
+        const tournamentRef = doc(firestore, 'tournaments', tournamentId);
+        const tournamentDoc = await getDoc(tournamentRef);
+
+        if (!tournamentDoc.exists() || tournamentDoc.data().adminUserId !== adminUserId) {
+            return { error: 'Unauthorized or tournament not found.' };
+        }
+
+        const batch = writeBatch(firestore);
+
+        const playersRef = collection(firestore, 'tournaments', tournamentId, 'players');
+        const playersSnap = await getDocs(playersRef);
+        playersSnap.forEach(doc => batch.delete(doc.ref));
+
+        const matchesRef = collection(firestore, 'tournaments', tournamentId, 'matches');
+        const matchesSnap = await getDocs(matchesRef);
+        matchesSnap.forEach(doc => batch.delete(doc.ref));
+
+        batch.delete(tournamentRef);
+
+        await batch.commit();
+
+        return { success: true };
+    } catch (error) {
+        console.error("Delete tournament error:", error);
+        return { error: 'Failed to delete tournament.' };
+    }
+}

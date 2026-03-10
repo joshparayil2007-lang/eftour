@@ -3,14 +3,14 @@
 import { useMemo, useState, useTransition } from 'react';
 import { useDoc, useCollection, useFirestore, useUser, useMemoFirebase } from '@/firebase';
 import { doc, collection, query, orderBy } from 'firebase/firestore';
-import { useParams } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
-import { addPlayer, generateFixtures, updateMatchScore } from '@/lib/actions';
+import { addPlayer, generateFixtures, updateMatchScore, deleteTournament } from '@/lib/actions';
 import { Badge } from '@/components/ui/badge';
-import { Users, Swords, Trophy, Flame } from 'lucide-react';
+import { Users, Swords, Trophy, Flame, Trash2 } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
@@ -22,6 +22,17 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+    AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 
 
 type Tournament = {
@@ -239,6 +250,7 @@ function PointsTable({ players }: { players: Player[] }) {
 
 export default function TournamentPage() {
     const params = useParams();
+    const router = useRouter();
     const tournamentId = params.tournamentId as string;
     const firestore = useFirestore();
     const { user } = useUser();
@@ -315,6 +327,22 @@ export default function TournamentPage() {
             }
         });
     };
+
+    const handleDeleteTournament = () => {
+        if (!user || !isTournamentAdmin) {
+            toast({ variant: 'destructive', title: 'Not authorized' });
+            return;
+        }
+        startTransition(async () => {
+            const result = await deleteTournament(tournamentId, user.uid);
+            if (result.success) {
+                toast({ title: 'Tournament Deleted', description: 'The tournament has been successfully deleted.' });
+                router.push('/dashboard');
+            } else {
+                toast({ variant: 'destructive', title: 'Error', description: result.error });
+            }
+        });
+    };
     
     const isLoading = isLoadingTournament || isLoadingPlayers || isLoadingMatches;
 
@@ -362,17 +390,45 @@ export default function TournamentPage() {
     return (
         <div className="container py-12">
             <header className="mb-8">
-                <h1 className="text-4xl font-bold font-headline tracking-tight">{tournament.name}</h1>
-                <div className="flex items-center gap-4 mt-2 text-muted-foreground">
-                    <div className="flex items-center gap-2">
-                        <Trophy className="h-4 w-4" />
-                        <span className="capitalize">{tournament.type}</span>
+                <div className="flex justify-between items-start gap-4">
+                    <div>
+                        <h1 className="text-4xl font-bold font-headline tracking-tight">{tournament.name}</h1>
+                        <div className="flex items-center gap-4 mt-2 text-muted-foreground">
+                            <div className="flex items-center gap-2">
+                                <Trophy className="h-4 w-4" />
+                                <span className="capitalize">{tournament.type}</span>
+                            </div>
+                            <div className="flex items-center gap-2">
+                                <Users className="h-4 w-4" />
+                                <span>{players?.length || 0} / {tournament.numberOfPlayers} players</span>
+                            </div>
+                            <Badge variant={tournament.status === 'completed' ? 'destructive' : tournament.status === 'active' ? 'default' : 'secondary'}>{tournament.status}</Badge>
+                        </div>
                     </div>
-                     <div className="flex items-center gap-2">
-                        <Users className="h-4 w-4" />
-                        <span>{players?.length || 0} / {tournament.numberOfPlayers} players</span>
-                    </div>
-                     <Badge variant={tournament.status === 'completed' ? 'destructive' : tournament.status === 'active' ? 'default' : 'secondary'}>{tournament.status}</Badge>
+                    {isTournamentAdmin && (
+                        <AlertDialog>
+                            <AlertDialogTrigger asChild>
+                                <Button variant="destructive" disabled={isPending}>
+                                    <Trash2 className="mr-2 h-4 w-4" /> Delete Tournament
+                                </Button>
+                            </AlertDialogTrigger>
+                            <AlertDialogContent>
+                                <AlertDialogHeader>
+                                    <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+                                    <AlertDialogDescription>
+                                        This action cannot be undone. This will permanently delete this
+                                        tournament and all of its data.
+                                    </AlertDialogDescription>
+                                </AlertDialogHeader>
+                                <AlertDialogFooter>
+                                    <AlertDialogCancel disabled={isPending}>Cancel</AlertDialogCancel>
+                                    <AlertDialogAction onClick={handleDeleteTournament} disabled={isPending} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
+                                        {isPending ? 'Deleting...' : 'Yes, delete it'}
+                                    </AlertDialogAction>
+                                </AlertDialogFooter>
+                            </AlertDialogContent>
+                        </AlertDialog>
+                    )}
                 </div>
             </header>
 
