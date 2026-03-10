@@ -536,8 +536,8 @@ export default function TournamentPage() {
                                         <CardDescription>Matches are organised by matchday.</CardDescription>
                                     </CardHeader>
                                     <CardContent>
-                                       {matches && matches.length > 0 ? (
-                                            <Accordion type="single" collapsible className="w-full" defaultValue={`round-${Object.keys(rounds).pop()}`}>
+                                       {matches && matches.length > 0 && Object.keys(rounds).length > 0 ? (
+                                            <Accordion type="single" collapsible className="w-full" defaultValue={`round-${Object.keys(rounds).shift()}`}>
                                                 {Object.entries(rounds).map(([roundNum, roundMatches]) => (
                                                     <AccordionItem value={`round-${roundNum}`} key={roundNum}>
                                                         <AccordionTrigger className="text-lg font-semibold">
