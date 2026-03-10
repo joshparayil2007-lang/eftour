@@ -8,10 +8,11 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
-import { addPlayer, generateFixtures } from '@/lib/actions';
+import { addPlayer, generateFixtures, updateMatchScore } from '@/lib/actions';
 import { Badge } from '@/components/ui/badge';
-import { Users, Swords, Trophy, ListOrdered } from 'lucide-react';
+import { Users, Swords, Trophy } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
+import { cn } from '@/lib/utils';
 
 type Tournament = {
     name: string;
@@ -28,10 +29,15 @@ type Player = {
 
 type Match = {
     id: string;
+    player1Id: string;
+    player2Id: string;
     player1Name: string;
     player2Name: string;
     round: number;
     status: 'pending' | 'completed';
+    player1Score?: number;
+    player2Score?: number;
+    winnerId?: string;
 }
 
 function TournamentLoadingSkeleton() {
@@ -69,6 +75,69 @@ function TournamentLoadingSkeleton() {
     )
 }
 
+function MatchScoreForm({ match, tournamentId, disabled }: { match: Match, tournamentId: string, disabled: boolean }) {
+    const { toast } = useToast();
+    const [isPending, startTransition] = useTransition();
+    const [p1Score, setP1Score] = useState('');
+    const [p2Score, setP2Score] = useState('');
+
+    const handleUpdateScore = (e: React.FormEvent) => {
+        e.preventDefault();
+        const player1Score = parseInt(p1Score, 10);
+        const player2Score = parseInt(p2Score, 10);
+
+        if (isNaN(player1Score) || isNaN(player2Score) || player1Score < 0 || player2Score < 0) {
+            toast({ variant: 'destructive', title: 'Invalid scores', description: 'Scores must be positive numbers.' });
+            return;
+        }
+
+        if (player1Score === player2Score) {
+            toast({ variant: 'destructive', title: 'No draws allowed', description: 'Please enter a winning score for knockout matches.' });
+            return;
+        }
+
+        startTransition(async () => {
+            const result = await updateMatchScore({ 
+                matchId: match.id, 
+                tournamentId, 
+                player1Score, 
+                player2Score 
+            });
+            if (result.success) {
+                toast({ title: 'Score Updated!' });
+            } else {
+                toast({ variant: 'destructive', title: 'Error', description: result.error });
+            }
+        });
+    }
+
+    return (
+        <form onSubmit={handleUpdateScore} className="flex items-center justify-center gap-2 mt-2">
+            <Input 
+                type="number" 
+                min="0"
+                value={p1Score}
+                onChange={(e) => setP1Score(e.target.value)}
+                className="w-16 h-8 text-center" 
+                disabled={isPending || disabled}
+                aria-label="Player 1 Score"
+            />
+             <span className="text-muted-foreground text-sm"> - </span>
+             <Input 
+                type="number"
+                min="0"
+                value={p2Score}
+                onChange={(e) => setP2Score(e.target.value)}
+                className="w-16 h-8 text-center"
+                disabled={isPending || disabled}
+                aria-label="Player 2 Score"
+            />
+            <Button size="sm" type="submit" variant="outline" disabled={isPending || disabled}>
+                {isPending ? 'Saving...' : 'Save'}
+            </Button>
+        </form>
+    );
+}
 
 export default function TournamentPage() {
     const params = useParams();
@@ -138,8 +207,9 @@ export default function TournamentPage() {
         return <div className="container py-12 text-center">Tournament not found.</div>;
     }
 
-    const canAddPlayers = tournament.status === 'draft' && players && players.length < tournament.numberOfPlayers;
-    const canGenerateFixtures = tournament.status === 'draft' && players && players.length === tournament.numberOfPlayers;
+    const isTournamentAdmin = user && tournament && user.uid === tournament.adminUserId;
+    const canAddPlayers = tournament.status === 'draft' && players && players.length < tournament.numberOfPlayers && isTournamentAdmin;
+    const canGenerateFixtures = tournament.status === 'draft' && players && players.length === tournament.numberOfPlayers && isTournamentAdmin;
 
     return (
         <div className="container py-12">
@@ -220,12 +290,28 @@ export default function TournamentPage() {
                                     {matches.map(match => (
                                         <div key={match.id} className="p-4 border rounded-lg">
                                             <div className="flex items-center justify-center space-x-4 text-center">
-                                                <span className="font-medium flex-1 text-right truncate">{match.player1Name}</span>
-                                                <span className="text-muted-foreground">vs</span>
-                                                <span className="font-medium flex-1 text-left truncate">{match.player2Name}</span>
+                                                <span className={cn(
+                                                    "font-medium flex-1 text-right truncate",
+                                                    match.winnerId && match.winnerId === match.player1Id && "font-bold text-primary"
+                                                )}>{match.player1Name}</span>
+
+                                                {match.status === 'completed' && typeof match.player1Score === 'number' && typeof match.player2Score === 'number' ? (
+                                                    <span className="font-bold text-lg">{match.player1Score} - {match.player2Score}</span>
+                                                ) : (
+                                                    <span className="text-muted-foreground">vs</span>
+                                                )}
+                                                
+                                                <span className={cn(
+                                                    "font-medium flex-1 text-left truncate",
+                                                    match.winnerId && match.winnerId === match.player2Id && "font-bold text-primary"
+                                                )}>{match.player2Name}</span>
                                             </div>
                                             <div className="text-center mt-2">
-                                                <Badge variant="outline">{match.status}</Badge>
+                                                {match.status === 'pending' && isTournamentAdmin ? (
+                                                    <MatchScoreForm match={match} tournamentId={tournamentId} disabled={isPending} />
+                                                ) : (
+                                                     <Badge variant={match.status === 'completed' ? 'default' : 'secondary'}>{match.status}</Badge>
+                                                )}
                                             </div>
                                         </div>
                                     ))}

@@ -49,7 +49,10 @@
         "player2Id": { "type": "string" },
         "player1Name": { "type": "string" },
         "player2Name": { "type": "string" },
-        "status": { "type": "string", "enum": ["pending", "completed"] }
+        "status": { "type": "string", "enum": ["pending", "completed"] },
+        "player1Score": { "type": "number" },
+        "player2Score": { "type": "number" },
+        "winnerId": { "type": "string" }
       },
       "required": ["tournamentId", "round", "player1Id", "player2Id", "player1Name", "player2Name", "status"]
     }

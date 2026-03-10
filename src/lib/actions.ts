@@ -1,6 +1,7 @@
+'use client';
 
 import { z } from 'zod';
-import { getFirestore, addDoc, collection, serverTimestamp, getDocs, doc, writeBatch, updateDoc } from 'firebase/firestore';
+import { getFirestore, addDoc, collection, serverTimestamp, getDocs, doc, writeBatch, updateDoc, getDoc } from 'firebase/firestore';
 import { initializeFirebase } from '@/firebase'; 
 
 
@@ -109,4 +110,51 @@ export async function generateFixtures(tournamentId: string) {
         console.error("Fixture generation error:", error);
         return { error: 'Failed to generate fixtures.' };
     }
+}
+
+const UpdateScoreSchema = z.object({
+  matchId: z.string(),
+  tournamentId: z.string(),
+  player1Score: z.coerce.number().min(0),
+  player2Score: z.coerce.number().min(0),
+});
+
+export async function updateMatchScore(values: z.infer<typeof UpdateScoreSchema>) {
+  const { firestore } = initializeFirebase();
+  const validatedFields = UpdateScoreSchema.safeParse(values);
+
+  if (!validatedFields.success) {
+    return { error: 'Invalid score.' };
+  }
+
+  const { matchId, tournamentId, player1Score, player2Score } = validatedFields.data;
+
+  // In knockout, a draw is not possible.
+  if (player1Score === player2Score) {
+      return { error: 'Scores cannot be a draw in a knockout tournament.' };
+  }
+
+  try {
+    const matchRef = doc(firestore, 'tournaments', tournamentId, 'matches', matchId);
+    const matchSnap = await getDoc(matchRef);
+
+    if (!matchSnap.exists()) {
+        return { error: 'Match not found.' };
+    }
+
+    const matchData = matchSnap.data();
+    const winnerId = player1Score > player2Score ? matchData.player1Id : matchData.player2Id;
+    
+    await updateDoc(matchRef, {
+      player1Score,
+      player2Score,
+      winnerId,
+      status: 'completed',
+    });
+
+    return { success: true };
+  } catch (error) {
+    console.error("Update score error:", error);
+    return { error: 'Failed to update score.' };
+  }
 }
