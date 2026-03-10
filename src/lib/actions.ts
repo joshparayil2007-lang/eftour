@@ -113,21 +113,38 @@ export async function generateFixtures(tournamentId: string) {
                 }
             }
         } else if (tournament.type === 'league') {
-             for (let i = 0; i < players.length; i++) {
-                for (let j = i + 1; j < players.length; j++) {
-                    const player1 = players[i];
-                    const player2 = players[j];
+             let leaguePlayers: ({id: string, name: string})[] = [...players];
+            if (leaguePlayers.length % 2 !== 0) {
+                leaguePlayers.push({ id: 'bye', name: 'Bye' });
+            }
 
-                    const newMatchRef = doc(matchesRef);
-                    batch.set(newMatchRef, {
-                        tournamentId,
-                        round: 1, // For league, round is less meaningful
-                        player1Id: player1.id,
-                        player2Id: player2.id,
-                        player1Name: player1.name,
-                        player2Name: player2.name,
-                        status: 'pending',
-                    });
+            const playerCount = leaguePlayers.length;
+            const numRounds = playerCount - 1;
+
+            for (let round = 0; round < numRounds; round++) {
+                const matchday = round + 1;
+                for (let i = 0; i < playerCount / 2; i++) {
+                    const player1 = leaguePlayers[i];
+                    const player2 = leaguePlayers[playerCount - 1 - i];
+
+                    if (player1.id !== 'bye' && player2.id !== 'bye') {
+                        const newMatchRef = doc(matchesRef);
+                        batch.set(newMatchRef, {
+                            tournamentId,
+                            round: matchday,
+                            player1Id: player1.id,
+                            player2Id: player2.id,
+                            player1Name: player1.name,
+                            player2Name: player2.name,
+                            status: 'pending',
+                        });
+                    }
+                }
+
+                // Rotate players for the next round, keeping the first player fixed.
+                const last = leaguePlayers.pop();
+                if (last) {
+                    leaguePlayers.splice(1, 0, last);
                 }
             }
         }

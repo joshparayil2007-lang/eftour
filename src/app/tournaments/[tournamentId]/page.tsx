@@ -283,7 +283,7 @@ export default function TournamentPage() {
     const { data: matches, isLoading: isLoadingMatches } = useCollection<Match>(matchesQuery);
 
     const rounds = useMemo(() => {
-        if (!matches || tournament?.type !== 'knockout') return {};
+        if (!matches) return {};
         const groupedByRound = matches.reduce((acc, match) => {
             const round = match.round;
             if (!acc[round]) {
@@ -301,7 +301,7 @@ export default function TournamentPage() {
                 return acc;
             }, {} as Record<number, Match[]>);
 
-    }, [matches, tournament?.type]);
+    }, [matches]);
 
     const handleAddPlayer = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -532,13 +532,26 @@ export default function TournamentPage() {
                             ) : (
                                  <Card>
                                     <CardHeader>
-                                        <CardTitle className="flex items-center gap-2"><Swords /> All Matches</CardTitle>
+                                        <CardTitle className="flex items-center gap-2"><Swords /> Matches</CardTitle>
+                                        <CardDescription>Matches are organised by matchday.</CardDescription>
                                     </CardHeader>
-                                    <CardContent className="space-y-4">
-                                        {matches && matches.length > 0
-                                            ? matches.map(renderMatch)
-                                            : <p className="text-sm text-muted-foreground text-center py-8">No matches found.</p>
-                                        }
+                                    <CardContent>
+                                       {matches && matches.length > 0 ? (
+                                            <Accordion type="single" collapsible className="w-full" defaultValue={`round-${Object.keys(rounds).pop()}`}>
+                                                {Object.entries(rounds).map(([roundNum, roundMatches]) => (
+                                                    <AccordionItem value={`round-${roundNum}`} key={roundNum}>
+                                                        <AccordionTrigger className="text-lg font-semibold">
+                                                            {`Matchday ${roundNum}`}
+                                                        </AccordionTrigger>
+                                                        <AccordionContent>
+                                                            <div className="space-y-4 pt-2">
+                                                                {roundMatches.map(renderMatch)}
+                                                            </div>
+                                                        </AccordionContent>
+                                                    </AccordionItem>
+                                                ))}
+                                            </Accordion>
+                                        ) : <p className="text-sm text-muted-foreground text-center py-8">No matches found.</p>}
                                     </CardContent>
                                 </Card>
                             )}
